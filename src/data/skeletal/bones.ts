@@ -53,14 +53,14 @@ export function searchBones(query: string, pool: BoneRecord[] = BONES): BoneReco
 export function getRegionColorHex(region: BoneRegion): string {
   switch (region) {
     case 'craneo':
-      return '#38bdf8';
+      return '#c2543e';
     case 'columna':
-      return '#818cf8';
+      return '#7c6a9a';
     case 'torax':
-      return '#34d399';
+      return '#2f7d64';
     case 'miembro-superior':
-      return '#fbbf24';
+      return '#b8862d';
     case 'pelvis-miembro-inferior':
-      return '#fb7185';
+      return '#a64d59';
   }
 }

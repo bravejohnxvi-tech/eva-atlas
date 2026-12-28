@@ -20,6 +20,7 @@ interface AnatomyTreeSidebarProps {
   onSelectBone: (boneId: string) => void;
   onToggleHideIds: (ids: string[], hide: boolean) => void;
   onRestoreAllVisibility: () => void;
+  desktopVisible: boolean;
   mobileOpen: boolean;
   onCloseMobile: () => void;
 }
@@ -32,6 +33,7 @@ export const AnatomyTreeSidebar: React.FC<AnatomyTreeSidebarProps> = ({
   onSelectBone,
   onToggleHideIds,
   onRestoreAllVisibility,
+  desktopVisible,
   mobileOpen,
   onCloseMobile,
 }) => {
@@ -79,13 +81,13 @@ export const AnatomyTreeSidebar: React.FC<AnatomyTreeSidebarProps> = ({
   };
 
   const content = (
-    <div className="flex h-full flex-col bg-[var(--bg-panel)]">
-      <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-3.5 py-3">
+    <div className="flex h-full flex-col">
+      <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-4 py-3.5">
         <div>
-          <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--text-primary)]">
+          <h2 className="font-display text-[20px] leading-none text-[var(--text-primary)]">
             Índice Anatómico
           </h2>
-          <p className="text-[11px] text-[var(--text-muted)]">
+          <p className="mt-1 text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--text-muted)]">
             {filteredBones.length} de {BONES.length} estructuras
           </p>
         </div>
@@ -94,7 +96,7 @@ export const AnatomyTreeSidebar: React.FC<AnatomyTreeSidebarProps> = ({
             <button
               type="button"
               onClick={onRestoreAllVisibility}
-              className="flex items-center gap-1 rounded-md bg-[var(--accent-soft)] px-2 py-1 text-[10px] font-semibold text-[var(--accent)] hover:brightness-110"
+              className="flex items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2.5 py-1 text-[10px] font-semibold text-[var(--accent)] transition hover:brightness-105"
               title="Mostrar todas las estructuras"
             >
               <RotateCcw className="h-3 w-3" />
@@ -104,7 +106,7 @@ export const AnatomyTreeSidebar: React.FC<AnatomyTreeSidebarProps> = ({
           <button
             type="button"
             onClick={onCloseMobile}
-            className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] lg:hidden"
+            className="flex h-7 w-7 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] lg:hidden"
             aria-label="Cerrar índice"
           >
             <X className="h-4 w-4" />
@@ -113,15 +115,15 @@ export const AnatomyTreeSidebar: React.FC<AnatomyTreeSidebarProps> = ({
       </div>
 
       {/* Filter input & chips */}
-      <div className="space-y-2 border-b border-[var(--border-subtle)] px-3 py-2.5">
+      <div className="space-y-2.5 border-b border-[var(--border-subtle)] px-3.5 py-3">
         <div className="relative">
-          <Filter className="pointer-events-none absolute left-2.5 top-1/2 h-3 w-3 -translate-y-1/2 text-[var(--text-muted)]" />
+          <Filter className="pointer-events-none absolute left-3 top-1/2 h-3 w-3 -translate-y-1/2 text-[var(--text-muted)]" />
           <input
             type="text"
             value={filterQuery}
             onChange={(e) => setFilterQuery(e.target.value)}
-            placeholder="Filtrar lista…"
-            className="h-8 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] pl-7 pr-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
+            placeholder="Filtrar estructuras…"
+            className="h-8 w-full rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] pl-8 pr-3 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition focus:border-[var(--accent)]/50 focus:bg-[var(--bg-elevated)] focus:outline-none"
           />
         </div>
         <div className="flex flex-wrap gap-1">
@@ -138,9 +140,9 @@ export const AnatomyTreeSidebar: React.FC<AnatomyTreeSidebarProps> = ({
               key={id}
               type="button"
               onClick={() => setChip(id)}
-              className={`rounded-md px-2 py-0.5 text-[10px] font-semibold transition ${
+              className={`rounded-full px-2.5 py-1 text-[10px] font-semibold transition ${
                 chip === id
-                  ? 'bg-[var(--accent)] text-slate-950'
+                  ? 'bg-[var(--accent)] text-[var(--accent-ink)] shadow-sm'
                   : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
@@ -151,7 +153,7 @@ export const AnatomyTreeSidebar: React.FC<AnatomyTreeSidebarProps> = ({
       </div>
 
       {/* Tree list */}
-      <div className="custom-scroll flex-1 overflow-y-auto px-2 py-2">
+      <div className="custom-scroll flex-1 overflow-y-auto px-2.5 py-2.5">
         {filteredBones.length === 0 ? (
           <div className="px-3 py-8 text-center">
             <p className="text-xs font-medium text-[var(--text-secondary)]">
@@ -177,7 +179,7 @@ export const AnatomyTreeSidebar: React.FC<AnatomyTreeSidebarProps> = ({
 
             return (
               <div key={region} className="mb-1.5">
-                <div className="group flex items-center gap-1 rounded-lg px-1.5 py-1.5 hover:bg-[var(--bg-subtle)]">
+                <div className="group flex items-center gap-1 rounded-xl px-2 py-1.5 transition hover:bg-[var(--bg-subtle)]">
                   <button
                     type="button"
                     onClick={() =>
@@ -205,7 +207,7 @@ export const AnatomyTreeSidebar: React.FC<AnatomyTreeSidebarProps> = ({
                   <button
                     type="button"
                     onClick={() => onToggleHideIds(regionIds, !regionHidden)}
-                    className="rounded p-1 text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+                    className="rounded-lg p-1 text-[var(--text-muted)] transition hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
                     title={regionHidden ? 'Mostrar región' : 'Ocultar región'}
                   >
                     {regionHidden ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
@@ -213,7 +215,7 @@ export const AnatomyTreeSidebar: React.FC<AnatomyTreeSidebarProps> = ({
                 </div>
 
                 {isOpen && (
-                  <div className="ml-3 border-l border-[var(--border-subtle)] pl-2">
+                  <div className="ml-3.5 mt-0.5 border-l border-[var(--border-subtle)] pl-2">
                     {sgNames.map((sg) => {
                       const bones = subgroups[sg];
                       const sgIds = bones.map((b) => b.id);
@@ -222,7 +224,7 @@ export const AnatomyTreeSidebar: React.FC<AnatomyTreeSidebarProps> = ({
                         filterQuery.trim().length > 0 || chip !== 'todos' || Boolean(expandedSubgroups[sg]);
                       return (
                         <div key={sg} className="my-0.5">
-                          <div className="flex items-center gap-1 rounded-md px-1 py-1 hover:bg-[var(--bg-subtle)]/70">
+                          <div className="flex items-center gap-1 rounded-lg px-1.5 py-1 transition hover:bg-[var(--bg-subtle)]/70">
                             <button
                               type="button"
                               onClick={() =>
@@ -258,9 +260,9 @@ export const AnatomyTreeSidebar: React.FC<AnatomyTreeSidebarProps> = ({
                                 return (
                                   <div
                                     key={bone.id}
-                                    className={`flex items-center gap-1 rounded-md px-1.5 py-1 transition ${
+                                    className={`flex items-center gap-1 rounded-xl px-2 py-1.5 transition ${
                                       isSel
-                                        ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                                        ? 'bg-[var(--accent-soft)] text-[var(--accent)] ring-1 ring-[var(--accent)]/25'
                                         : 'hover:bg-[var(--bg-subtle)]/80'
                                     }`}
                                   >
@@ -283,15 +285,15 @@ export const AnatomyTreeSidebar: React.FC<AnatomyTreeSidebarProps> = ({
                                       </span>
                                     </button>
                                     {prog?.status === 'mastered' && (
-                                      <CheckCircle2 className="h-3 w-3 shrink-0 text-emerald-500" />
+                                      <CheckCircle2 className="h-3 w-3 shrink-0 text-[var(--accent-emerald)]" />
                                     )}
                                     {prog?.bookmarked && (
-                                      <Bookmark className="h-3 w-3 shrink-0 fill-amber-400 text-amber-400" />
+                                      <Bookmark className="h-3 w-3 shrink-0 fill-[var(--accent-gold)] text-[var(--accent-gold)]" />
                                     )}
                                     <button
                                       type="button"
                                       onClick={() => onToggleHideIds([bone.id], !isHidden)}
-                                      className="rounded p-0.5 text-[var(--text-muted)] opacity-70 hover:opacity-100"
+                                      className="rounded p-0.5 text-[var(--text-muted)] opacity-65 hover:opacity-100"
                                       title={isHidden ? 'Mostrar pieza' : 'Ocultar pieza'}
                                     >
                                       {isHidden ? (
@@ -320,18 +322,27 @@ export const AnatomyTreeSidebar: React.FC<AnatomyTreeSidebarProps> = ({
 
   return (
     <>
-      {/* Desktop rail */}
-      <aside className="hidden h-full w-72 shrink-0 border-r border-[var(--border-subtle)] lg:block">
+      {/* Desktop floating glass island */}
+      <aside
+        className={`cupertino-glass transition-spring absolute bottom-20 left-3.5 top-[78px] z-20 hidden w-[276px] overflow-hidden rounded-[22px] lg:block ${
+          desktopVisible
+            ? 'translate-x-0 opacity-100'
+            : 'pointer-events-none -translate-x-[310px] opacity-0'
+        }`}
+      >
         {content}
       </aside>
 
-      {/* Mobile slide-over drawer */}
+      {/* Mobile floating slide-over drawer */}
       {mobileOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden">
-          <div className="h-full w-80 max-w-[85vw] border-r border-[var(--border-strong)] shadow-2xl">
+        <div className="fixed inset-0 z-50 flex p-2.5 lg:hidden">
+          <div
+            className="animate-fade-soft fixed inset-0 bg-black/30 backdrop-blur-[2px]"
+            onClick={onCloseMobile}
+          />
+          <div className="animate-glass-pop cupertino-glass-strong relative z-10 h-full w-80 max-w-[86vw] overflow-hidden rounded-[24px]">
             {content}
           </div>
-          <div className="flex-1 bg-black/50 backdrop-blur-[1px]" onClick={onCloseMobile} />
         </div>
       )}
     </>

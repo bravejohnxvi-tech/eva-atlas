@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
-import { Environment, Lightformer, OrbitControls } from '@react-three/drei';
+import { ContactShadows, Environment, Lightformer, OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'meshoptimizer';
@@ -215,16 +215,16 @@ const SkeletonInner: React.FC<SkeletonSceneProps> = ({
                 regionBoxes[rKey].expandByPoint(worldCenter);
               }
 
-              // Choose subtle anatomical base tint
-              let baseHex = '#e4dac6';
-              let roughness = 0.56;
-              let metalness = 0.04;
+              // Choose warm museum atelier anatomical base tint
+              let baseHex = '#e6dac4';
+              let roughness = 0.54;
+              let metalness = 0.03;
               if (bone?.subgroup === 'Cartílagos costales') {
-                baseHex = '#99c4d6';
+                baseHex = '#8eb5ac';
                 roughness = 0.42;
               } else if (bone?.subgroup === 'Discos intervertebrales') {
-                baseHex = '#6d94b8';
-                roughness = 0.5;
+                baseHex = '#7790a6';
+                roughness = 0.48;
               }
 
               const mat = new THREE.MeshStandardMaterial({
@@ -411,13 +411,13 @@ const SkeletonInner: React.FC<SkeletonSceneProps> = ({
     const hasTourHighlights = tourHighlightIds.size > 0;
     const useGhostContext = displayMode === 'xray' || ((hasSelection || hasQuizTarget || hasTourHighlights) && displayMode === 'normal');
 
-    const boneTintFactor = darkTheme ? 1.0 : 0.92;
-    const selectedColor = new THREE.Color(darkTheme ? '#22d3ee' : '#0284c7');
-    const articulateColor = new THREE.Color('#f59e0b');
-    const hoverColor = new THREE.Color(darkTheme ? '#7dd3fc' : '#0ea5e9');
-    const tourColor = new THREE.Color(darkTheme ? '#38bdf8' : '#0369a1');
-    const correctColor = new THREE.Color('#10b981');
-    const wrongColor = new THREE.Color('#fb7185');
+    const boneTintFactor = darkTheme ? 1.0 : 0.93;
+    const selectedColor = new THREE.Color(darkTheme ? '#e07259' : '#c2543e');
+    const articulateColor = new THREE.Color(darkTheme ? '#d4a03e' : '#b8862d');
+    const hoverColor = new THREE.Color(darkTheme ? '#e5957e' : '#d4745c');
+    const tourColor = new THREE.Color(darkTheme ? '#d49048' : '#b87638');
+    const correctColor = new THREE.Color('#2f7d64');
+    const wrongColor = new THREE.Color('#c84b4b');
 
     for (const m of metasRef.current) {
       const mat = m.material;
@@ -453,54 +453,54 @@ const SkeletonInner: React.FC<SkeletonSceneProps> = ({
       if (isFlash) {
         mat.color.copy(quizFlash.correct ? correctColor : wrongColor);
         mat.emissive.copy(quizFlash.correct ? correctColor : wrongColor);
-        mat.emissiveIntensity = 0.5;
+        mat.emissiveIntensity = 0.42;
         mat.transparent = false;
         mat.opacity = 1;
         mat.depthWrite = true;
       } else if (isQuizTarget) {
         mat.color.copy(selectedColor);
         mat.emissive.copy(selectedColor);
-        mat.emissiveIntensity = 0.55;
+        mat.emissiveIntensity = 0.48;
         mat.transparent = false;
         mat.opacity = 1;
         mat.depthWrite = true;
       } else if (isSelected) {
-        mat.color.copy(baseCol).lerp(selectedColor, 0.55);
+        mat.color.copy(baseCol).lerp(selectedColor, 0.58);
         mat.emissive.copy(selectedColor);
-        mat.emissiveIntensity = 0.36;
+        mat.emissiveIntensity = darkTheme ? 0.3 : 0.22;
         mat.transparent = false;
         mat.opacity = 1;
         mat.depthWrite = true;
       } else if (isArticulating) {
-        mat.color.copy(baseCol).lerp(articulateColor, 0.52);
+        mat.color.copy(baseCol).lerp(articulateColor, 0.54);
         mat.emissive.copy(articulateColor);
-        mat.emissiveIntensity = 0.24;
+        mat.emissiveIntensity = darkTheme ? 0.24 : 0.16;
         mat.transparent = false;
         mat.opacity = 1;
         mat.depthWrite = true;
       } else if (isTour) {
-        mat.color.copy(baseCol).lerp(tourColor, 0.45);
+        mat.color.copy(baseCol).lerp(tourColor, 0.46);
         mat.emissive.copy(tourColor);
-        mat.emissiveIntensity = 0.25;
+        mat.emissiveIntensity = darkTheme ? 0.22 : 0.15;
         mat.transparent = false;
         mat.opacity = 1;
         mat.depthWrite = true;
       } else if (isHovered && (!useGhostContext || displayMode === 'normal')) {
-        mat.color.copy(baseCol).lerp(hoverColor, 0.32);
+        mat.color.copy(baseCol).lerp(hoverColor, 0.34);
         mat.emissive.copy(hoverColor);
-        mat.emissiveIntensity = 0.16;
+        mat.emissiveIntensity = darkTheme ? 0.16 : 0.12;
         mat.transparent = false;
         mat.opacity = 1;
         mat.depthWrite = true;
       } else if (displayMode === 'xray') {
         mat.color.copy(baseCol);
         mat.transparent = true;
-        mat.opacity = isHovered ? 0.45 : 0.16;
+        mat.opacity = isHovered ? 0.48 : darkTheme ? 0.17 : 0.24;
         mat.depthWrite = false;
       } else if ((hasSelection || hasQuizTarget || hasTourHighlights) && displayMode === 'normal') {
         mat.color.copy(baseCol);
         mat.transparent = true;
-        mat.opacity = isHovered ? 0.48 : 0.22;
+        mat.opacity = isHovered ? 0.52 : darkTheme ? 0.19 : 0.25;
         mat.depthWrite = false;
       } else {
         mat.color.copy(baseCol);
@@ -663,29 +663,40 @@ const SkeletonInner: React.FC<SkeletonSceneProps> = ({
 
   return (
     <>
-      <ambientLight intensity={darkTheme ? 0.55 : 0.72} />
+      {/* Warm sculptural 3-point museum lighting */}
+      <ambientLight intensity={darkTheme ? 0.42 : 0.68} color={darkTheme ? '#f5e8d6' : '#fffaf2'} />
       <directionalLight
-        position={[4, 6, 5]}
-        intensity={darkTheme ? 1.55 : 1.45}
-        color={darkTheme ? '#fff7eb' : '#ffffff'}
+        position={[4.5, 6.5, 5.5]}
+        intensity={darkTheme ? 1.75 : 1.55}
+        color="#fff4e2"
       />
       <directionalLight
-        position={[-4, 2, -4]}
-        intensity={darkTheme ? 0.75 : 0.65}
-        color={darkTheme ? '#7dd3fc' : '#dbeafe'}
+        position={[-5, 2.5, 3]}
+        intensity={darkTheme ? 0.52 : 0.65}
+        color={darkTheme ? '#9bb0c4' : '#ebe5dc'}
       />
-      <directionalLight position={[0, -4, 3]} intensity={0.35} color="#94a3b8" />
+      <directionalLight
+        position={[0, 3.5, -5.5]}
+        intensity={darkTheme ? 1.1 : 0.72}
+        color="#fde6c4"
+      />
+      <directionalLight position={[0, -4, 3]} intensity={0.28} color="#c2b29f" />
 
       <Environment resolution={256} frames={1}>
-        <Lightformer form="ring" intensity={1.4} position={[0, 8, 2]} rotation={[Math.PI / 2, 0, 0]} scale={10} color="#e0f2fe" />
-        <Lightformer form="rect" intensity={1.6} position={[6, 2, 5]} rotation={[0, -Math.PI / 4, 0]} scale={[6, 8, 1]} color="#fef3c7" />
-        <Lightformer form="rect" intensity={0.9} position={[-6, 1, -4]} rotation={[0, Math.PI * 0.75, 0]} scale={[6, 8, 1]} color="#7dd3fc" />
+        <Lightformer form="ring" intensity={1.35} position={[0, 8, 2]} rotation={[Math.PI / 2, 0, 0]} scale={10} color="#fff7eb" />
+        <Lightformer form="rect" intensity={1.75} position={[6, 2, 5]} rotation={[0, -Math.PI / 4, 0]} scale={[6, 8, 1]} color="#fde6c4" />
+        <Lightformer form="rect" intensity={0.95} position={[-6, 1.5, -4]} rotation={[0, Math.PI * 0.75, 0]} scale={[6, 8, 1]} color="#efe5d5" />
       </Environment>
 
-      {/* Subtle studio floor grid */}
-      <gridHelper
-        args={[5.6, 16, darkTheme ? '#1e3a52' : '#94a3b8', darkTheme ? '#0f2130' : '#cbd5e1']}
-        position={[0, -2.08, 0]}
+      {/* Soft grounded studio shadow replacing the technical grid */}
+      <ContactShadows
+        position={[0, -2.06, 0]}
+        opacity={darkTheme ? 0.55 : 0.34}
+        scale={5.8}
+        blur={2.3}
+        far={3.2}
+        resolution={512}
+        color={darkTheme ? '#050403' : '#4a3d30'}
       />
 
       <group ref={rootGroupRef}>
@@ -704,9 +715,9 @@ const SkeletonInner: React.FC<SkeletonSceneProps> = ({
         <mesh position={cutVisualTransform.position} rotation={cutVisualTransform.rotation} renderOrder={2}>
           <planeGeometry args={cutVisualTransform.size} />
           <meshBasicMaterial
-            color={darkTheme ? '#22d3ee' : '#0284c7'}
+            color="#c2543e"
             transparent
-            opacity={0.12}
+            opacity={0.11}
             side={THREE.DoubleSide}
             depthWrite={false}
           />
@@ -782,7 +793,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = (props) => {
   const [loadError, setLoadError] = useState<string | null>(null);
 
   return (
-    <div className="stage-radial relative h-full w-full overflow-hidden">
+    <div className="atelier-stage relative h-full w-full overflow-hidden">
       <WebGLErrorBoundary>
         <Canvas
           camera={{ position: [0, 0.15, 6.2], fov: 38, near: 0.04, far: 60 }}
@@ -792,7 +803,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = (props) => {
             localClippingEnabled: true,
             powerPreference: 'high-performance',
             toneMapping: THREE.ACESFilmicToneMapping,
-            toneMappingExposure: 1.02,
+            toneMappingExposure: 1.0,
           }}
         >
           <SkeletonInner
@@ -821,10 +832,12 @@ export const Viewport3D: React.FC<Viewport3DProps> = (props) => {
       </WebGLErrorBoundary>
 
       {!loaded && !loadError && (
-        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center bg-[var(--bg-canvas)]/80 backdrop-blur-sm">
-          <div className="w-64 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/95 p-5 shadow-xl">
-            <div className="flex items-center justify-between text-xs font-medium">
-              <span className="text-[var(--text-primary)]">Cargando atlas óseo 3D…</span>
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center bg-[var(--bg-canvas)]/55 backdrop-blur-md">
+          <div className="animate-glass-pop cupertino-glass-strong w-68 rounded-[22px] p-5">
+            <div className="flex items-center justify-between text-xs font-semibold">
+              <span className="font-display text-lg text-[var(--text-primary)]">
+                Preparando lámina 3D…
+              </span>
               <span className="font-mono-code text-[var(--accent)]">{loadPct}%</span>
             </div>
             <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]">
@@ -834,16 +847,16 @@ export const Viewport3D: React.FC<Viewport3DProps> = (props) => {
               />
             </div>
             <p className="mt-2.5 text-[11px] text-[var(--text-muted)]">
-              242 estructuras anatómicas · Modelo optimizado
+              242 estructuras anatómicas · Atelier Anatómico
             </p>
           </div>
         </div>
       )}
 
       {loadError && (
-        <div className="absolute inset-0 flex items-center justify-center bg-[var(--bg-canvas)]/90 p-6">
-          <div className="max-w-sm rounded-2xl border border-rose-500/30 bg-[var(--bg-elevated)] p-6 text-center shadow-lg">
-            <p className="text-sm font-semibold text-rose-400">Error de carga 3D</p>
+        <div className="absolute inset-0 flex items-center justify-center bg-[var(--bg-canvas)]/80 p-6 backdrop-blur-sm">
+          <div className="cupertino-glass-strong max-w-sm rounded-[24px] border-[var(--accent-rose)]/35 p-6 text-center">
+            <p className="text-sm font-semibold text-[var(--accent-rose)]">Error de carga 3D</p>
             <p className="mt-2 text-xs text-[var(--text-secondary)]">{loadError}</p>
           </div>
         </div>

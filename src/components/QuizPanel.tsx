@@ -22,6 +22,7 @@ interface QuizPanelProps {
   onFlashBone: (boneId: string, correct: boolean) => void;
   lastClickedBoneId: { boneId: string; nonce: number } | null;
   onExitQuiz: () => void;
+  desktopVisible: boolean;
   mobileOpen: boolean;
   onCloseMobile: () => void;
 }
@@ -49,6 +50,7 @@ export const QuizPanel: React.FC<QuizPanelProps> = ({
   onFlashBone,
   lastClickedBoneId,
   onExitQuiz,
+  desktopVisible,
   mobileOpen,
   onCloseMobile,
 }) => {
@@ -137,7 +139,6 @@ export const QuizPanel: React.FC<QuizPanelProps> = ({
     setSessionActive(true);
   };
 
-  // Highlight / focus current target depending on quiz mode
   useEffect(() => {
     if (!sessionActive || finished || !currentQ) {
       onHighlightTarget(null);
@@ -158,7 +159,6 @@ export const QuizPanel: React.FC<QuizPanelProps> = ({
     }
   }, [sessionActive, finished, currentQ, quizMode, answered, onHighlightTarget, onFocusBone]);
 
-  // Handle 3D clicks for "Encuentra en 3D"
   useEffect(() => {
     if (
       !sessionActive ||
@@ -236,13 +236,13 @@ export const QuizPanel: React.FC<QuizPanelProps> = ({
   };
 
   const body = (
-    <div className="flex h-full flex-col bg-[var(--bg-panel)]">
-      <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-4 py-3">
+    <div className="flex h-full flex-col">
+      <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-4 py-3.5">
         <div>
-          <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--accent)]">
+          <h2 className="font-display text-[22px] leading-none text-[var(--text-primary)]">
             Autoevaluación 3D
           </h2>
-          <p className="text-[11px] text-[var(--text-muted)]">
+          <p className="mt-1 text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--accent)]">
             Práctica de 1.º y 2.º año
           </p>
         </div>
@@ -253,7 +253,7 @@ export const QuizPanel: React.FC<QuizPanelProps> = ({
             onExitQuiz();
             onCloseMobile();
           }}
-          className="rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+          className="rounded-full p-1.5 text-[var(--text-muted)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
           aria-label="Salir del quiz"
         >
           <X className="h-4 w-4" />
@@ -264,7 +264,7 @@ export const QuizPanel: React.FC<QuizPanelProps> = ({
         {!sessionActive ? (
           <div className="space-y-4">
             <div>
-              <label className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+              <label className="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--text-muted)]">
                 Modalidad
               </label>
               <div className="mt-2 space-y-2">
@@ -297,9 +297,9 @@ export const QuizPanel: React.FC<QuizPanelProps> = ({
                       key={item.id}
                       type="button"
                       onClick={() => setQuizMode(item.id)}
-                      className={`flex w-full items-start gap-3 rounded-xl border p-3 text-left transition ${
+                      className={`flex w-full items-start gap-3 rounded-[18px] border p-3.5 text-left transition ${
                         active
-                          ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
+                          ? 'border-[var(--accent)]/40 bg-[var(--accent-soft)] shadow-sm'
                           : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] hover:border-[var(--border-strong)]'
                       }`}
                     >
@@ -310,7 +310,7 @@ export const QuizPanel: React.FC<QuizPanelProps> = ({
                       />
                       <div>
                         <p className="text-xs font-semibold text-[var(--text-primary)]">{item.label}</p>
-                        <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">{item.desc}</p>
+                        <p className="mt-0.5 text-[11px] leading-snug text-[var(--text-secondary)]">{item.desc}</p>
                       </div>
                     </button>
                   );
@@ -319,13 +319,13 @@ export const QuizPanel: React.FC<QuizPanelProps> = ({
             </div>
 
             <div>
-              <label className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+              <label className="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--text-muted)]">
                 Región / alcance
               </label>
               <select
                 value={scope}
                 onChange={(e) => setScope(e.target.value)}
-                className="mt-1.5 h-9 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-xs text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+                className="mt-1.5 h-9 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-xs text-[var(--text-primary)] focus:border-[var(--accent)]/60 focus:outline-none"
               >
                 <option value="todo">Todo el esqueleto</option>
                 {REGION_ORDER.map((r) => (
@@ -342,19 +342,19 @@ export const QuizPanel: React.FC<QuizPanelProps> = ({
             </div>
 
             <div>
-              <label className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+              <label className="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--text-muted)]">
                 Preguntas por ronda
               </label>
-              <div className="mt-1.5 grid grid-cols-3 gap-1.5">
+              <div className="mt-1.5 grid grid-cols-3 gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-1">
                 {[5, 8, 12].map((n) => (
                   <button
                     key={n}
                     type="button"
                     onClick={() => setRoundSize(n)}
-                    className={`rounded-lg py-1.5 text-xs font-semibold transition ${
+                    className={`rounded-full py-1.5 text-xs font-semibold transition ${
                       roundSize === n
-                        ? 'bg-[var(--accent)] text-slate-950'
-                        : 'border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
+                        ? 'bg-[var(--bg-elevated)] text-[var(--accent)] shadow-sm ring-1 ring-[var(--accent)]/25'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                     }`}
                   >
                     {n}
@@ -366,23 +366,23 @@ export const QuizPanel: React.FC<QuizPanelProps> = ({
             <button
               type="button"
               onClick={startSession}
-              className="w-full rounded-xl bg-[var(--accent)] py-2.5 text-xs font-bold text-slate-950 shadow-lg transition hover:brightness-110"
+              className="w-full rounded-full bg-[var(--accent)] py-2.5 text-xs font-semibold text-[var(--accent-ink)] shadow-md transition hover:brightness-110"
             >
               Comenzar ronda
             </button>
           </div>
         ) : finished ? (
-          <div className="space-y-4 text-center">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-500/15 text-amber-400">
+          <div className="animate-glass-pop space-y-4 text-center">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--accent-gold-soft)] text-[var(--accent-gold)]">
               <Trophy className="h-7 w-7" />
             </div>
             <div>
-              <h3 className="font-serif-editorial text-xl font-semibold text-[var(--text-primary)]">
+              <h3 className="font-display text-[28px] leading-tight text-[var(--text-primary)]">
                 ¡Ronda completada!
               </h3>
               <p className="mt-1 text-xs text-[var(--text-secondary)]">
                 Obtuviste{' '}
-                <strong className="text-emerald-500">
+                <strong className="text-[var(--accent-emerald)]">
                   {score} de {questions.length}
                 </strong>{' '}
                 ({Math.round((score / Math.max(1, questions.length)) * 100)}%).
@@ -390,8 +390,8 @@ export const QuizPanel: React.FC<QuizPanelProps> = ({
             </div>
 
             {missedIds.length > 0 && (
-              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3 text-left">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-rose-400">
+              <div className="cupertino-card rounded-[18px] p-3.5 text-left">
+                <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--accent-rose)]">
                   Para repasar ({missedIds.length})
                 </p>
                 <div className="mt-2 flex flex-wrap gap-1.5">
@@ -402,7 +402,7 @@ export const QuizPanel: React.FC<QuizPanelProps> = ({
                         key={id}
                         type="button"
                         onClick={() => onFocusBone(id)}
-                        className="rounded-md bg-rose-500/15 px-2 py-1 text-[10px] font-medium text-rose-400 hover:bg-rose-500/25"
+                        className="rounded-full bg-[var(--accent-rose-soft)] px-2.5 py-1 text-[10px] font-medium text-[var(--accent-rose)] transition hover:brightness-95"
                       >
                         {b?.spanishName ?? id}
                       </button>
@@ -416,10 +416,10 @@ export const QuizPanel: React.FC<QuizPanelProps> = ({
               type="button"
               disabled={saving || savedOk}
               onClick={() => void handleSaveResult()}
-              className={`flex w-full items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-bold transition ${
+              className={`flex w-full items-center justify-center gap-1.5 rounded-full py-2.5 text-xs font-semibold transition ${
                 savedOk
-                  ? 'bg-emerald-500/20 text-emerald-500'
-                  : 'bg-[var(--accent)] text-slate-950 hover:brightness-110'
+                  ? 'bg-[var(--accent-emerald-soft)] text-[var(--accent-emerald)]'
+                  : 'bg-[var(--accent)] text-[var(--accent-ink)] shadow-sm hover:brightness-110'
               }`}
             >
               {savedOk ? <CheckCircle2 className="h-4 w-4" /> : <Save className="h-4 w-4" />}
@@ -430,7 +430,7 @@ export const QuizPanel: React.FC<QuizPanelProps> = ({
                     ? 'Guardando…'
                     : user
                       ? 'Guardar resultado'
-                      : 'Iniciar sesión y guardar resultado'}
+                      : 'Iniciar sesión y guardar'}
               </span>
             </button>
 
@@ -438,7 +438,7 @@ export const QuizPanel: React.FC<QuizPanelProps> = ({
               <button
                 type="button"
                 onClick={startSession}
-                className="flex items-center justify-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] py-2 text-xs font-medium"
+                className="cupertino-card flex items-center justify-center gap-1.5 rounded-full py-2 text-xs font-medium"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 Otra ronda
@@ -450,7 +450,7 @@ export const QuizPanel: React.FC<QuizPanelProps> = ({
                   setFinished(false);
                   onHighlightTarget(null);
                 }}
-                className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] py-2 text-xs font-medium"
+                className="cupertino-card rounded-full py-2 text-xs font-medium"
               >
                 Cambiar modo
               </button>
@@ -464,12 +464,12 @@ export const QuizPanel: React.FC<QuizPanelProps> = ({
               </span>
               <div className="flex items-center gap-3">
                 {streak > 1 && (
-                  <span className="flex items-center gap-0.5 font-mono-code text-[11px] font-bold text-amber-400">
+                  <span className="flex items-center gap-0.5 font-mono-code text-[11px] font-bold text-[var(--accent-gold)]">
                     <Flame className="h-3.5 w-3.5" />
                     {streak}
                   </span>
                 )}
-                <span className="font-mono-code font-bold text-emerald-500">
+                <span className="font-mono-code font-bold text-[var(--accent-emerald)]">
                   {score} pts
                 </span>
               </div>
@@ -477,13 +477,13 @@ export const QuizPanel: React.FC<QuizPanelProps> = ({
 
             <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]">
               <div
-                className="h-full rounded-full bg-[var(--accent)] transition-all"
+                className="h-full rounded-full bg-[var(--accent)] transition-all duration-300"
                 style={{ width: `${((currentIdx + (answered ? 1 : 0)) / questions.length) * 100}%` }}
               />
             </div>
 
             {currentQ.vignette && (
-              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3 text-xs leading-relaxed text-[var(--text-primary)]">
+              <div className="cupertino-card rounded-[18px] p-3.5 text-xs leading-relaxed text-[var(--text-primary)]">
                 {currentQ.vignette}
               </div>
             )}
@@ -493,8 +493,8 @@ export const QuizPanel: React.FC<QuizPanelProps> = ({
                 {currentQ.questionText}
               </p>
               {quizMode === 'identificar-3d' && (
-                <div className="mt-2 rounded-xl border border-[var(--accent)]/40 bg-[var(--accent-soft)] p-3 text-center">
-                  <p className="font-serif-editorial text-lg font-semibold text-[var(--text-primary)]">
+                <div className="mt-2.5 rounded-[18px] border border-[var(--accent)]/30 bg-[var(--accent-soft)] p-3.5 text-center">
+                  <p className="font-display text-[26px] leading-tight text-[var(--text-primary)]">
                     {currentQ.targetBone.spanishName}
                   </p>
                   <p className="font-serif-editorial text-xs italic text-[var(--accent)]">
@@ -502,7 +502,7 @@ export const QuizPanel: React.FC<QuizPanelProps> = ({
                   </p>
                   {!answered && (
                     <p className="mt-2 text-[11px] text-[var(--text-secondary)]">
-                      Gira y haz clic en la pieza en el visor 3D (se acepta derecha o izquierda si es par).
+                      Gira y toca la pieza en el visor 3D (se acepta lado derecho o izquierdo).
                     </p>
                   )}
                 </div>
@@ -515,11 +515,12 @@ export const QuizPanel: React.FC<QuizPanelProps> = ({
                   const isPicked = answered?.pickedId === opt.id;
                   const isTarget = opt.id === currentQ.targetBone.id;
                   let style =
-                    'border-[var(--border-subtle)] bg-[var(--bg-elevated)] hover:border-[var(--accent)]';
+                    'border-[var(--border-subtle)] bg-[var(--bg-elevated)] hover:border-[var(--accent)]/50';
                   if (answered) {
-                    if (isTarget) style = 'border-emerald-500 bg-emerald-500/15 text-emerald-400';
+                    if (isTarget)
+                      style = 'border-[var(--accent-emerald)]/60 bg-[var(--accent-emerald-soft)] text-[var(--accent-emerald)]';
                     else if (isPicked && !answered.correct)
-                      style = 'border-rose-500 bg-rose-500/15 text-rose-400';
+                      style = 'border-[var(--accent-rose)]/60 bg-[var(--accent-rose-soft)] text-[var(--accent-rose)]';
                     else style = 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] opacity-55';
                   }
                   return (
@@ -528,12 +529,12 @@ export const QuizPanel: React.FC<QuizPanelProps> = ({
                       type="button"
                       disabled={Boolean(answered)}
                       onClick={() => handleOptionPick(opt.id)}
-                      className={`flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left text-xs font-medium transition ${style}`}
+                      className={`flex w-full items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 text-left text-xs font-medium transition ${style}`}
                     >
                       <span>{opt.label}</span>
-                      {answered && isTarget && <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" />}
+                      {answered && isTarget && <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--accent-emerald)]" />}
                       {answered && isPicked && !answered.correct && (
-                        <XCircle className="h-4 w-4 shrink-0 text-rose-400" />
+                        <XCircle className="h-4 w-4 shrink-0 text-[var(--accent-rose)]" />
                       )}
                     </button>
                   );
@@ -543,15 +544,15 @@ export const QuizPanel: React.FC<QuizPanelProps> = ({
 
             {answered && (
               <div
-                className={`rounded-xl border p-3 text-xs leading-relaxed ${
+                className={`animate-glass-pop rounded-[18px] border p-3.5 text-xs leading-relaxed ${
                   answered.correct
-                    ? 'border-emerald-500/40 bg-emerald-500/10'
-                    : 'border-rose-500/40 bg-rose-500/10'
+                    ? 'border-[var(--accent-emerald)]/40 bg-[var(--accent-emerald-soft)]'
+                    : 'border-[var(--accent-rose)]/40 bg-[var(--accent-rose-soft)]'
                 }`}
               >
                 <p
                   className={`font-bold ${
-                    answered.correct ? 'text-emerald-500' : 'text-rose-400'
+                    answered.correct ? 'text-[var(--accent-emerald)]' : 'text-[var(--accent-rose)]'
                   }`}
                 >
                   {answered.correct ? '¡Correcto!' : 'Incorrecto'}
@@ -560,7 +561,7 @@ export const QuizPanel: React.FC<QuizPanelProps> = ({
                 <button
                   type="button"
                   onClick={handleNext}
-                  className="mt-3 w-full rounded-lg bg-[var(--accent)] py-2 text-xs font-bold text-slate-950"
+                  className="mt-3 w-full rounded-full bg-[var(--accent)] py-2 text-xs font-semibold text-[var(--accent-ink)]"
                 >
                   {currentIdx + 1 >= questions.length ? 'Ver resumen' : 'Siguiente pregunta'}
                 </button>
@@ -574,13 +575,22 @@ export const QuizPanel: React.FC<QuizPanelProps> = ({
 
   return (
     <>
-      <aside className="hidden h-full w-80 shrink-0 border-l border-[var(--border-subtle)] xl:w-96 lg:block">
+      <aside
+        className={`cupertino-glass transition-spring absolute bottom-20 right-3.5 top-[78px] z-20 hidden w-[340px] overflow-hidden rounded-[22px] lg:block xl:w-[376px] ${
+          desktopVisible
+            ? 'translate-x-0 opacity-100'
+            : 'pointer-events-none translate-x-[410px] opacity-0'
+        }`}
+      >
         {body}
       </aside>
       {mobileOpen && (
-        <div className="fixed inset-0 z-50 flex justify-end lg:hidden">
-          <div className="flex-1 bg-black/50 backdrop-blur-[1px]" onClick={onCloseMobile} />
-          <div className="h-full w-80 max-w-[90vw] border-l border-[var(--border-strong)] shadow-2xl">
+        <div className="fixed inset-0 z-50 flex justify-end p-2.5 lg:hidden">
+          <div
+            className="animate-fade-soft fixed inset-0 bg-black/30 backdrop-blur-[2px]"
+            onClick={onCloseMobile}
+          />
+          <div className="animate-glass-pop cupertino-glass-strong relative z-10 h-full w-80 max-w-[90vw] overflow-hidden rounded-[24px]">
             {body}
           </div>
         </div>

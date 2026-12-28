@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Minimize2, PanelLeft } from 'lucide-react';
 import { BONE_BY_ID } from './data/skeletal/bones';
 import { CAMERA_PRESETS, GUIDED_TOUR } from './data/skeletal/quizAndTour';
 import type { CameraPreset, DisplayMode } from './data/skeletal/types';
@@ -12,7 +13,7 @@ import { ViewportToolbar } from './components/ViewportToolbar';
 import { AboutModal } from './components/AboutModal';
 
 const AtlasShell: React.FC = () => {
-  const [darkTheme, setDarkTheme] = useState(true);
+  const [darkTheme, setDarkTheme] = useState(false); // Atelier Marfil default
   const [mode, setMode] = useState<'study' | 'quiz'>('study');
   const [selectedBoneId, setSelectedBoneId] = useState<string | null>(null);
   const [hoverPayload, setHoverPayload] = useState<HoverPayload | null>(null);
@@ -27,6 +28,8 @@ const AtlasShell: React.FC = () => {
   });
   const [breathingActive, setBreathingActive] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [immersiveMode, setImmersiveMode] = useState(false);
+  const [leftPanelOpen, setLeftPanelOpen] = useState(true);
   const [leftDrawerOpen, setLeftDrawerOpen] = useState(false);
   const [rightDrawerOpen, setRightDrawerOpen] = useState(false);
 
@@ -56,6 +59,8 @@ const AtlasShell: React.FC = () => {
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', darkTheme);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', darkTheme ? '#12100e' : '#f2ede4');
   }, [darkTheme]);
 
   const handleSelectPreset = useCallback((preset: CameraPreset) => {
@@ -77,9 +82,11 @@ const AtlasShell: React.FC = () => {
         return;
       }
       setSelectedBoneId(boneId);
-      setRightDrawerOpen(true);
+      if (!immersiveMode) {
+        setRightDrawerOpen(true);
+      }
     },
-    [mode]
+    [mode, immersiveMode]
   );
 
   const handleSelectBoneFromUI = useCallback(
@@ -147,20 +154,25 @@ const AtlasShell: React.FC = () => {
       const inInput = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
       if (e.key === '/' && !inInput) {
         e.preventDefault();
-        searchInputRef.current?.focus();
+        setImmersiveMode(false);
+        setTimeout(() => searchInputRef.current?.focus(), 60);
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        searchInputRef.current?.focus();
+        setImmersiveMode(false);
+        setTimeout(() => searchInputRef.current?.focus(), 60);
       } else if (e.key === 'Escape') {
         if (aboutOpen) setAboutOpen(false);
+        else if (immersiveMode) setImmersiveMode(false);
         else if (selectedBoneId) setSelectedBoneId(null);
       } else if (e.key.toLowerCase() === 'r' && !inInput && !e.metaKey && !e.ctrlKey) {
         handleResetAll();
+      } else if (e.key.toLowerCase() === 'i' && !inInput && !e.metaKey && !e.ctrlKey) {
+        setImmersiveMode((v) => !v);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [aboutOpen, selectedBoneId, handleResetAll]);
+  }, [aboutOpen, immersiveMode, selectedBoneId, handleResetAll]);
 
   const tourHighlightIds = useMemo(() => {
     if (tourIndex === null || mode === 'quiz') return new Set<string>();
@@ -173,7 +185,32 @@ const AtlasShell: React.FC = () => {
   const selectedBone = selectedBoneId ? BONE_BY_ID[selectedBoneId] : null;
 
   return (
-    <div className="flex h-full w-full flex-col overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+    <div className="relative h-full w-full overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+      {/* Full-bleed 3D spatial canvas behind all floating glass islands */}
+      <div className="absolute inset-0 h-full w-full">
+        <Viewport3D
+          selectedBoneId={mode === 'study' ? selectedBoneId : null}
+          hoveredBoneId={hoverPayload?.boneId ?? null}
+          hiddenIds={hiddenIds}
+          displayMode={displayMode}
+          showArticulations={showArticulations}
+          explodeAmount={explodeAmount}
+          cutPlane={cutPlane}
+          breathingActive={breathingActive}
+          darkTheme={darkTheme}
+          suppressHover={mode === 'quiz'}
+          quizHighlightBoneId={mode === 'quiz' ? quizHighlightBoneId : null}
+          quizFlash={quizFlash}
+          tourHighlightIds={tourHighlightIds}
+          activeCameraGoal={activeCameraGoal}
+          focusBoneRequest={focusBoneRequest}
+          activePreset={null}
+          onSelectBone={handleSelectBoneFrom3D}
+          onHoverBone={setHoverPayload}
+        />
+      </div>
+
+      {/* Floating top navigation bar */}
       <Header
         mode={mode}
         onModeChange={(m) => {
@@ -181,6 +218,7 @@ const AtlasShell: React.FC = () => {
           if (m === 'quiz') {
             setTourIndex(null);
             setSelectedBoneId(null);
+            setImmersiveMode(false);
             setRightDrawerOpen(true);
           } else {
             setQuizHighlightBoneId(null);
@@ -190,143 +228,162 @@ const AtlasShell: React.FC = () => {
         onToggleTheme={() => setDarkTheme((d) => !d)}
         onOpenAbout={() => setAboutOpen(true)}
         onSelectBone={handleSelectBoneFromUI}
+        leftPanelOpen={leftPanelOpen}
+        onToggleLeftPanel={() => setLeftPanelOpen((o) => !o)}
         onToggleLeftDrawer={() => setLeftDrawerOpen((o) => !o)}
         onToggleRightDrawer={() => setRightDrawerOpen((o) => !o)}
+        immersiveMode={immersiveMode}
+        onToggleImmersive={() => setImmersiveMode((v) => !v)}
         searchInputRef={searchInputRef}
       />
 
-      <main className="flex min-h-0 flex-1 overflow-hidden">
-        <AnatomyTreeSidebar
-          selectedBoneId={selectedBoneId}
-          hiddenIds={hiddenIds}
-          onSelectBone={handleSelectBoneFromUI}
-          onToggleHideIds={handleToggleHideIds}
-          onRestoreAllVisibility={() => setHiddenIds(new Set())}
-          mobileOpen={leftDrawerOpen}
-          onCloseMobile={() => setLeftDrawerOpen(false)}
-        />
+      {/* Minimal pill to exit immersive mode */}
+      {immersiveMode && (
+        <button
+          type="button"
+          onClick={() => setImmersiveMode(false)}
+          className="animate-glass-pop cupertino-glass fixed right-4 top-4 z-40 flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent)]/50 hover:text-[var(--accent)]"
+        >
+          <Minimize2 className="h-3.5 w-3.5 text-[var(--accent)]" />
+          <span>Salir de modo inmersivo</span>
+          <kbd className="font-mono-code rounded border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[10px] text-[var(--text-muted)]">
+            I
+          </kbd>
+        </button>
+      )}
 
-        {/* Center 3D Viewport */}
-        <section className="relative min-w-0 flex-1">
-          <Viewport3D
-            selectedBoneId={mode === 'study' ? selectedBoneId : null}
-            hoveredBoneId={hoverPayload?.boneId ?? null}
-            hiddenIds={hiddenIds}
-            displayMode={displayMode}
-            showArticulations={showArticulations}
-            explodeAmount={explodeAmount}
-            cutPlane={cutPlane}
-            breathingActive={breathingActive}
-            darkTheme={darkTheme}
-            suppressHover={mode === 'quiz'}
-            quizHighlightBoneId={mode === 'quiz' ? quizHighlightBoneId : null}
-            quizFlash={quizFlash}
-            tourHighlightIds={tourHighlightIds}
-            activeCameraGoal={activeCameraGoal}
-            focusBoneRequest={focusBoneRequest}
-            activePreset={null}
-            onSelectBone={handleSelectBoneFrom3D}
-            onHoverBone={setHoverPayload}
-          />
+      {/* Subtle left edge chip to reopen index when collapsed on desktop */}
+      {!leftPanelOpen && !immersiveMode && (
+        <button
+          type="button"
+          onClick={() => setLeftPanelOpen(true)}
+          className="animate-glass-pop cupertino-glass fixed left-3.5 top-[78px] z-20 hidden items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-medium text-[var(--text-secondary)] transition hover:text-[var(--accent)] lg:flex"
+          title="Mostrar índice anatómico"
+        >
+          <PanelLeft className="h-3.5 w-3.5" />
+          <span>Índice</span>
+        </button>
+      )}
 
-          {/* Subtle status chip top-center */}
-          <div className="pointer-events-none absolute left-1/2 top-3.5 z-10 flex -translate-x-1/2 items-center gap-2">
-            {mode === 'study' && selectedBone && (
-              <button
-                type="button"
-                onClick={() => setRightDrawerOpen(true)}
-                className="pointer-events-auto flex items-center gap-2 rounded-full border border-[var(--accent)]/40 bg-[var(--glass)] px-3.5 py-1 text-xs font-semibold text-[var(--text-primary)] shadow-lg backdrop-blur-md"
-              >
-                <span className="h-2 w-2 rounded-full bg-[var(--accent)]" />
-                <span>{selectedBone.spanishName}</span>
-                <span className="font-serif-editorial hidden italic text-[var(--text-muted)] sm:inline">
-                  {selectedBone.latinName}
-                </span>
-              </button>
-            )}
-            {breathingActive && (
-              <span className="rounded-full border border-emerald-500/40 bg-[var(--glass)] px-3 py-1 text-[11px] font-semibold text-emerald-400 shadow backdrop-blur-md">
-                Animación respiratoria activa
-              </span>
-            )}
-          </div>
-
-          <ViewportToolbar
-            displayMode={displayMode}
-            onChangeDisplayMode={setDisplayMode}
-            showArticulations={showArticulations}
-            onToggleArticulations={() => setShowArticulations((v) => !v)}
-            explodeAmount={explodeAmount}
-            onChangeExplode={setExplodeAmount}
-            cutPlane={cutPlane}
-            onChangeCutPlane={setCutPlane}
-            breathingActive={breathingActive}
-            onToggleBreathing={() => setBreathingActive((v) => !v)}
-            onSelectPreset={handleSelectPreset}
-            onResetAll={handleResetAll}
-          />
-
-          {/* Hover Tooltip (disabled in quiz mode) */}
-          {hoveredBone && hoverPayload && (
-            <div
-              className="pointer-events-none fixed z-50 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-elevated)]/95 px-2.5 py-1.5 shadow-xl backdrop-blur-sm"
-              style={{
-                left: Math.min(window.innerWidth - 220, hoverPayload.x + 14),
-                top: Math.max(12, hoverPayload.y - 42),
-              }}
-            >
-              <p className="text-xs font-semibold text-[var(--text-primary)]">
-                {hoveredBone.spanishName}
-              </p>
-              <p className="font-serif-editorial text-[10px] italic text-[var(--text-muted)]">
-                {hoveredBone.latinName}
-              </p>
-            </div>
-          )}
-        </section>
-
-        {/* Right Panel: Study Inspector or Quiz */}
-        {mode === 'quiz' ? (
-          <QuizPanel
-            onFocusBone={handleFocusBone}
-            onHighlightTarget={setQuizHighlightBoneId}
-            onFlashBone={handleQuizFlash}
-            lastClickedBoneId={lastClickedBoneId}
-            onExitQuiz={() => {
-              setMode('study');
-              setQuizHighlightBoneId(null);
-            }}
-            mobileOpen={rightDrawerOpen}
-            onCloseMobile={() => setRightDrawerOpen(false)}
-          />
-        ) : (
-          <BoneInspector
-            selectedBoneId={selectedBoneId}
-            hiddenIds={hiddenIds}
-            isIsolated={displayMode === 'isolate'}
-            showArticulations={showArticulations}
-            tourIndex={tourIndex}
-            onStartTour={() => handleTourChange(0)}
-            onChangeTourIndex={handleTourChange}
-            onSelectBone={handleSelectBoneFromUI}
-            onDeselect={() => setSelectedBoneId(null)}
-            onFocusBone={handleFocusBone}
-            onToggleIsolate={() =>
-              setDisplayMode((m) => (m === 'isolate' ? 'normal' : 'isolate'))
-            }
-            onToggleArticulations={() => setShowArticulations((v) => !v)}
-            onToggleHideBone={handleToggleHideBone}
-            onStartQuizMode={() => {
-              setMode('quiz');
-              setSelectedBoneId(null);
-              setTourIndex(null);
+      {/* Subtle top-center selected bone / status chip */}
+      <div
+        className={`pointer-events-none fixed left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 transition-all duration-300 ${
+          immersiveMode ? 'top-4' : 'top-[78px]'
+        }`}
+      >
+        {mode === 'study' && selectedBone && (
+          <button
+            type="button"
+            onClick={() => {
+              if (immersiveMode) setImmersiveMode(false);
               setRightDrawerOpen(true);
             }}
-            mobileOpen={rightDrawerOpen}
-            onCloseMobile={() => setRightDrawerOpen(false)}
-          />
+            className="animate-glass-pop cupertino-glass pointer-events-auto flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold text-[var(--text-primary)]"
+          >
+            <span className="h-2 w-2 rounded-full bg-[var(--accent)]" />
+            <span className="font-display text-[17px] leading-none">{selectedBone.spanishName}</span>
+            <span className="font-serif-editorial hidden text-[11px] italic text-[var(--text-muted)] sm:inline">
+              {selectedBone.latinName}
+            </span>
+          </button>
         )}
-      </main>
+        {breathingActive && (
+          <span className="animate-glass-pop cupertino-glass rounded-full border-[var(--accent-emerald)]/35 px-3 py-1 text-[11px] font-semibold text-[var(--accent-emerald)]">
+            Respiración costal activa
+          </span>
+        )}
+      </div>
+
+      {/* Floating left anatomy tree island */}
+      <AnatomyTreeSidebar
+        selectedBoneId={selectedBoneId}
+        hiddenIds={hiddenIds}
+        onSelectBone={handleSelectBoneFromUI}
+        onToggleHideIds={handleToggleHideIds}
+        onRestoreAllVisibility={() => setHiddenIds(new Set())}
+        desktopVisible={leftPanelOpen && !immersiveMode}
+        mobileOpen={leftDrawerOpen}
+        onCloseMobile={() => setLeftDrawerOpen(false)}
+      />
+
+      {/* Floating right inspector / quiz island */}
+      {mode === 'quiz' ? (
+        <QuizPanel
+          onFocusBone={handleFocusBone}
+          onHighlightTarget={setQuizHighlightBoneId}
+          onFlashBone={handleQuizFlash}
+          lastClickedBoneId={lastClickedBoneId}
+          onExitQuiz={() => {
+            setMode('study');
+            setQuizHighlightBoneId(null);
+          }}
+          desktopVisible={!immersiveMode}
+          mobileOpen={rightDrawerOpen}
+          onCloseMobile={() => setRightDrawerOpen(false)}
+        />
+      ) : (
+        <BoneInspector
+          selectedBoneId={selectedBoneId}
+          hiddenIds={hiddenIds}
+          isIsolated={displayMode === 'isolate'}
+          showArticulations={showArticulations}
+          tourIndex={tourIndex}
+          desktopVisible={!immersiveMode}
+          onStartTour={() => handleTourChange(0)}
+          onChangeTourIndex={handleTourChange}
+          onSelectBone={handleSelectBoneFromUI}
+          onDeselect={() => setSelectedBoneId(null)}
+          onFocusBone={handleFocusBone}
+          onToggleIsolate={() =>
+            setDisplayMode((m) => (m === 'isolate' ? 'normal' : 'isolate'))
+          }
+          onToggleArticulations={() => setShowArticulations((v) => !v)}
+          onToggleHideBone={handleToggleHideBone}
+          onStartQuizMode={() => {
+            setMode('quiz');
+            setSelectedBoneId(null);
+            setTourIndex(null);
+            setImmersiveMode(false);
+            setRightDrawerOpen(true);
+          }}
+          mobileOpen={rightDrawerOpen}
+          onCloseMobile={() => setRightDrawerOpen(false)}
+        />
+      )}
+
+      {/* Floating bottom capsule dock */}
+      <ViewportToolbar
+        displayMode={displayMode}
+        onChangeDisplayMode={setDisplayMode}
+        showArticulations={showArticulations}
+        onToggleArticulations={() => setShowArticulations((v) => !v)}
+        explodeAmount={explodeAmount}
+        onChangeExplode={setExplodeAmount}
+        cutPlane={cutPlane}
+        onChangeCutPlane={setCutPlane}
+        breathingActive={breathingActive}
+        onToggleBreathing={() => setBreathingActive((v) => !v)}
+        onSelectPreset={handleSelectPreset}
+        onResetAll={handleResetAll}
+      />
+
+      {/* Hover glass tooltip (disabled in quiz mode) */}
+      {hoveredBone && hoverPayload && (
+        <div
+          className="cupertino-glass-strong pointer-events-none fixed z-50 rounded-xl px-3 py-1.5"
+          style={{
+            left: Math.min(window.innerWidth - 230, hoverPayload.x + 14),
+            top: Math.max(12, hoverPayload.y - 44),
+          }}
+        >
+          <p className="text-xs font-semibold text-[var(--text-primary)]">
+            {hoveredBone.spanishName}
+          </p>
+          <p className="font-serif-editorial text-[10px] italic text-[var(--text-muted)]">
+            {hoveredBone.latinName}
+          </p>
+        </div>
+      )}
 
       <AboutModal open={aboutOpen} onClose={() => setAboutOpen(false)} />
     </div>

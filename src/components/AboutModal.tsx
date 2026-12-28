@@ -10,18 +10,18 @@ export const AboutModal: React.FC<AboutModalProps> = ({ open, onClose }) => {
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-      <div className="custom-scroll max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-6 shadow-2xl">
+    <div className="animate-fade-soft fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4 backdrop-blur-sm">
+      <div className="animate-glass-pop cupertino-glass-strong custom-scroll max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-[26px] p-6">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-rose-500/15 px-2.5 py-0.5 text-[10px] font-semibold text-rose-400">
-              <Heart className="h-3 w-3 fill-rose-400" />
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-[var(--accent)]/25 bg-[var(--accent-soft)] px-2.5 py-0.5 text-[10px] font-semibold text-[var(--accent)]">
+              <Heart className="h-3 w-3 fill-[var(--accent)]" />
               <span>Proyecto educativo abierto</span>
             </div>
-            <h2 className="font-serif-editorial mt-2 text-2xl font-semibold text-[var(--text-primary)]">
+            <h2 className="font-display mt-2.5 text-[34px] leading-none text-[var(--text-primary)]">
               EVA Atlas
             </h2>
-            <p className="mt-1 text-xs text-[var(--text-secondary)]">
+            <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
               Creado especialmente para <strong>Eva</strong> en su camino por la medicina, y
               compartido de forma abierta para estudiantes de 1.º y 2.º año.
             </p>
@@ -29,17 +29,19 @@ export const AboutModal: React.FC<AboutModalProps> = ({ open, onClose }) => {
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+            className="cupertino-card rounded-full p-1.5 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
             aria-label="Cerrar ventana"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="mt-5 space-y-4 text-xs leading-relaxed text-[var(--text-secondary)]">
-          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-3.5">
-            <h3 className="font-bold text-[var(--text-primary)]">Atribución del modelo 3D</h3>
-            <p className="mt-1.5">
+        <div className="mt-5 space-y-3.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+          <div className="cupertino-card rounded-[18px] p-4">
+            <h3 className="text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--text-primary)]">
+              Atribución del modelo 3D
+            </h3>
+            <p className="mt-2">
               El modelo anatómico del sistema esquelético (242 estructuras) deriva de{' '}
               <strong>BodyParts3D 3.0</strong>, © The Database Center for Life Science (DBCLS),
               licenciado bajo{' '}
@@ -47,7 +49,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({ open, onClose }) => {
                 href="https://creativecommons.org/licenses/by-sa/2.1/jp/deed.en"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-0.5 text-[var(--accent)] hover:underline"
+                className="inline-flex items-center gap-0.5 font-medium text-[var(--accent)] hover:underline"
               >
                 CC BY-SA 2.1 Japan
                 <ExternalLink className="h-3 w-3" />
@@ -60,7 +62,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({ open, onClose }) => {
                 href="https://github.com/organui/skeleton-3d"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-0.5 text-[var(--accent)] hover:underline"
+                className="inline-flex items-center gap-0.5 font-medium text-[var(--accent)] hover:underline"
               >
                 organui/skeleton-3d
                 <ExternalLink className="h-3 w-3" />
@@ -71,38 +73,40 @@ export const AboutModal: React.FC<AboutModalProps> = ({ open, onClose }) => {
             </p>
           </div>
 
-          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-3.5">
-            <h3 className="font-bold text-[var(--text-primary)]">Atajos de teclado</h3>
-            <ul className="mt-2 grid grid-cols-2 gap-1.5 text-[11px]">
+          <div className="cupertino-card rounded-[18px] p-4">
+            <h3 className="text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--text-primary)]">
+              Atajos de teclado
+            </h3>
+            <ul className="mt-2.5 grid grid-cols-2 gap-2 text-[11px]">
               <li>
-                <kbd className="font-mono-code rounded bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[10px]">
+                <kbd className="font-mono-code rounded-md border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[10px]">
                   /
                 </kbd>{' '}
                 Buscar hueso
               </li>
               <li>
-                <kbd className="font-mono-code rounded bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[10px]">
+                <kbd className="font-mono-code rounded-md border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[10px]">
+                  I
+                </kbd>{' '}
+                Modo inmersivo
+              </li>
+              <li>
+                <kbd className="font-mono-code rounded-md border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[10px]">
                   R
                 </kbd>{' '}
                 Restablecer vista
               </li>
               <li>
-                <kbd className="font-mono-code rounded bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[10px]">
+                <kbd className="font-mono-code rounded-md border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[10px]">
                   Esc
                 </kbd>{' '}
-                Deseleccionar pieza
-              </li>
-              <li>
-                <kbd className="font-mono-code rounded bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[10px]">
-                  Arrastrar
-                </kbd>{' '}
-                Orbitar 360°
+                Salir / deseleccionar
               </li>
             </ul>
           </div>
 
-          <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3">
-            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+          <div className="flex items-start gap-2.5 rounded-[18px] border border-[var(--accent-gold)]/30 bg-[var(--accent-gold-soft)] p-3.5">
+            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-gold)]" />
             <p className="text-[11px] text-[var(--text-primary)]">
               <strong>Nota académica:</strong> Esta es una herramienta educativa de apoyo. No
               reemplaza libros de referencia (Latarjet, Moore, Rouvière, Netter) ni posee uso
@@ -115,7 +119,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({ open, onClose }) => {
         <button
           type="button"
           onClick={onClose}
-          className="mt-5 w-full rounded-xl bg-[var(--accent)] py-2 text-xs font-bold text-slate-950"
+          className="mt-5 w-full rounded-full bg-[var(--accent)] py-2.5 text-xs font-semibold text-[var(--accent-ink)] shadow-sm transition hover:brightness-110"
         >
           Volver al Atlas
         </button>

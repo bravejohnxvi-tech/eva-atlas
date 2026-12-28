@@ -29,9 +29,8 @@ interface ViewportToolbarProps {
   cutPlane: CutPlaneState;
   onChangeCutPlane: (next: CutPlaneState) => void;
   animationActive: boolean;
-  animationSpeed: number;
+  timeline: React.ReactNode;
   onToggleAnimation: () => void;
-  onCycleAnimationSpeed: () => void;
   onSelectPreset: (preset: SystemCameraPreset) => void;
   onResetAll: () => void;
   hiddenOnMobile?: boolean;
@@ -50,9 +49,8 @@ export const ViewportToolbar: React.FC<ViewportToolbarProps> = ({
   cutPlane,
   onChangeCutPlane,
   animationActive,
-  animationSpeed,
+  timeline,
   onToggleAnimation,
-  onCycleAnimationSpeed,
   onSelectPreset,
   onResetAll,
   hiddenOnMobile = false,
@@ -74,10 +72,11 @@ export const ViewportToolbar: React.FC<ViewportToolbarProps> = ({
 
   return (
     <div
-      className={`pb-safe pointer-events-none fixed bottom-2.5 left-0 right-0 z-30 flex flex-col items-center px-2 transition-all duration-300 sm:bottom-3 ${
-        hiddenOnMobile ? 'translate-y-24 opacity-0 md:translate-y-0 md:opacity-100' : 'translate-y-0 opacity-100'
+      className={`pb-safe pointer-events-none z-[25] flex flex-col items-center px-2 shrink-0 ${animationActive ? 'relative' : 'fixed bottom-2.5 left-0 right-0 sm:bottom-3'} ${
+        hiddenOnMobile ? 'max-lg:hidden' : 'translate-y-0 opacity-100'
       }`}
     >
+      {!openPop && timeline}
       {/* Popovers */}
       {openPop === 'vistas' && (
         <div className="animate-glass-pop cupertino-glass-strong pointer-events-auto mb-2.5 w-80 max-w-[92vw] rounded-[20px] p-3.5">
@@ -154,16 +153,6 @@ export const ViewportToolbar: React.FC<ViewportToolbarProps> = ({
               <span>Conex.</span>
             </button>
           </div>
-          {anim && animationActive && (
-            <button
-              type="button"
-              onClick={onCycleAnimationSpeed}
-              className="mt-2.5 flex w-full items-center justify-between rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-2 text-[11px] font-semibold text-[var(--text-primary)]"
-            >
-              <span>Velocidad de animación</span>
-              <span className="font-mono-code text-[var(--accent)]">{animationSpeed}×</span>
-            </button>
-          )}
         </div>
       )}
 
@@ -359,17 +348,17 @@ export const ViewportToolbar: React.FC<ViewportToolbarProps> = ({
         {anim && (
           <button
             type="button"
-            onClick={onToggleAnimation}
+            onClick={() => { setOpenPop(null); onToggleAnimation(); }}
             className={`flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-[11px] font-semibold transition sm:h-8 ${
               animationActive
                 ? 'bg-[var(--accent-emerald)] text-[#fffaf5] shadow-sm'
                 : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]'
             }`}
-            title={anim.tooltip}
-            aria-label={anim.label}
+            title={animationActive ? 'Cerrar simulación' : anim.tooltip}
+            aria-label={animationActive ? 'Salir de simulaciones' : 'Simulaciones'}
           >
             <AnimIcon className={`h-3.5 w-3.5 ${animationActive ? 'animate-pulse' : ''}`} />
-            <span className="max-w-[92px] truncate sm:max-w-none">{anim.label}</span>
+            <span className="max-w-[92px] truncate sm:max-w-none">{animationActive ? 'Salir' : 'Simular'}</span>
           </button>
         )}
 

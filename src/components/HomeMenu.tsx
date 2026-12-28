@@ -1,3 +1,4 @@
+import { simulations, type Simulation } from '../engine/simulations';
 import React, { useMemo, useState } from 'react';
 import {
   Activity,
@@ -43,6 +44,7 @@ interface HomeMenuProps {
   darkTheme: boolean;
   onToggleTheme: () => void;
   onOpenAbout: () => void;
+  onLaunch: (id: SystemId, sim: Simulation) => void;
   onEnterSystem: (systemId: SystemId, mode?: 'study' | 'quiz') => void;
   onJumpToStructure: (systemId: SystemId, structureId: string) => void;
 }
@@ -77,9 +79,11 @@ export const HomeMenu: React.FC<HomeMenuProps> = ({
   onToggleTheme,
   onOpenAbout,
   onEnterSystem,
+  onLaunch,
   onJumpToStructure,
 }) => {
   const { user, authLoading, signIn, logout, progressMap, masteredCount } = useProgress();
+  const [gallery,setGallery] = useState(false);
   const [macroFilter, setMacroFilter] = useState<'todos' | MacroSystemId>('todos');
   const [query, setQuery] = useState('');
   const [userOpen, setUserOpen] = useState(false);
@@ -348,6 +352,15 @@ export const HomeMenu: React.FC<HomeMenuProps> = ({
           </div>
         )}
 
+        <nav className="cupertino-card mt-5 flex w-fit max-w-full rounded-full p-1 text-[11px] font-semibold sm:text-xs" aria-label="Catálogo">
+          {['Láminas 3D','Animaciones y Simulaciones'].map((title,i)=>(
+            <button key={title} aria-pressed={gallery===!!i} onClick={()=>setGallery(!!i)}
+              className={`flex items-center gap-1 rounded-full px-2.5 py-2 sm:px-4 ${gallery===!!i ? 'bg-[var(--accent-emerald)] text-white shadow-sm' : 'text-[var(--text-secondary)]'}`}>
+              {i===1 && <Activity size={15}/>}{title}
+            </button>
+          ))}
+        </nav>
+
         {/* Macro-System Filter Chips */}
         <div className="no-scrollbar mt-5 flex items-center gap-2 overflow-x-auto pb-1">
           <button
@@ -384,7 +397,25 @@ export const HomeMenu: React.FC<HomeMenuProps> = ({
           })}
         </div>
 
-        {/* Macro-System Cards Grid */}
+        {gallery ? (
+          <section aria-label="Galería de simulaciones" className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {visibleMacros.flatMap(m=>m.systemIds).map(id=>{
+              const sys = SYSTEM_REGISTRY[id];
+              return <article key={id} className="cupertino-glass overflow-hidden rounded-[22px]">
+                <img className="aspect-[4/3] w-full object-contain" src={`/thumbnails/${id}.webp`} alt={`Modelo 3D de ${sys.name}`} width={480} height={360} loading="lazy" decoding="async"/>
+                <div className="space-y-1.5 p-3">
+                  <h3 className="font-display text-2xl">{sys.shortName}</h3>
+                  {simulations[id].map(sim=>
+                    <button key={sim.id} onClick={()=>onLaunch(id,sim)} className="cupertino-card flex w-full items-center gap-2 rounded-xl p-2.5 text-left text-xs font-semibold hover:text-[var(--accent)]">
+                      <Activity size={15} className="shrink-0 text-[var(--accent-emerald)]"/>{sim.name}
+                    </button>
+                  )}
+                </div>
+              </article>;
+            })}
+          </section>
+        ) : (
+
         <section className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {visibleMacros.map((macro) => {
             const Icon = MACRO_ICONS[macro.iconKey];
@@ -453,7 +484,8 @@ export const HomeMenu: React.FC<HomeMenuProps> = ({
                         onClick={() => onEnterSystem(sys.id, 'study')}
                         className="group flex w-full items-center justify-between gap-2 rounded-[14px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/75 px-3 py-2 text-left transition hover:border-[var(--accent)]/45 hover:bg-[var(--bg-elevated)]"
                       >
-                        <div className="min-w-0">
+                        <img className="w-16 shrink-0 rounded-[10px] border border-[var(--border-subtle)]" src={`/thumbnails/${sys.id}.webp`} alt={`Modelo 3D de ${sys.name}`} width={480} height={360} loading="lazy" decoding="async"/>
+                        <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-1.5">
                             <span
                               className="h-2 w-2 shrink-0 rounded-full"
@@ -463,7 +495,7 @@ export const HomeMenu: React.FC<HomeMenuProps> = ({
                               {sys.shortName}
                             </span>
                             {sys.animation && (
-                              <span className="hidden rounded-full bg-[var(--accent-emerald-soft)] px-1.5 py-0.5 text-[9px] font-semibold text-[var(--accent-emerald)] sm:inline">
+                              <span className="hidden rounded-full bg-[var(--accent-emerald-soft)] px-1.5 py-0.5 text-[9px] font-semibold text-[var(--accent-emerald)] 2xl:inline">
                                 {sys.animation.label}
                               </span>
                             )}
@@ -487,6 +519,7 @@ export const HomeMenu: React.FC<HomeMenuProps> = ({
             );
           })}
         </section>
+        )}
 
         <footer className="mt-10 pb-safe text-center text-[11px] text-[var(--text-muted)]">
           <p>

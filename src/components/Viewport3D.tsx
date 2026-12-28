@@ -1,3 +1,7 @@
+import { animateMeshes, type MeshMeta } from '../engine/animationEngine';
+import type { Playback } from '../engine/playback';
+import { createFlow } from '../engine/flowParticles';
+import { isContext, resolveMeshStructure, normalizeModel, disposeModel, ivoryLights } from '../engine/model';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { ContactShadows, Environment, Lightformer, OrbitControls } from '@react-three/drei';
@@ -6,7 +10,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'meshoptimizer';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import type { CutPlaneAxis, DisplayMode } from '../data/skeletal/types';
-import type { AnatomyStructure, SystemDefinition } from '../data/anatomyTypes';
+import type { SystemDefinition } from '../data/anatomyTypes';
 
 export interface CutPlaneState {
   axis: CutPlaneAxis;
@@ -88,69 +92,6 @@ function getRibNumber(id: string): number {
   return 0;
 }
 
-function resolveMeshStructure(
-  obj: THREE.Object3D,
-  byMeshId: Record<string, AnatomyStructure>
-): AnatomyStructure | undefined {
-  if (obj.userData && typeof obj.userData.structureId === 'string' && byMeshId[obj.userData.structureId]) {
-    return byMeshId[obj.userData.structureId];
-  }
-  let cur: THREE.Object3D | null = obj;
-  while (cur) {
-    if (cur.name && byMeshId[cur.name]) return byMeshId[cur.name];
-    cur = cur.parent;
-  }
-  return undefined;
-}
-
-interface MeshMeta {
-  mesh: THREE.Mesh;
-  structure: AnatomyStructure;
-  basePos: THREE.Vector3;
-  baseRot: THREE.Euler;
-  baseScale: THREE.Vector3;
-  localCenter: THREE.Vector3;
-  worldCenter: THREE.Vector3;
-  regionCenter: THREE.Vector3;
-  explodeDir: THREE.Vector3;
-  baseColor: THREE.Color;
-  material: THREE.MeshStandardMaterial;
-  ribIndex: number;
-  sideSign: number;
-  baseEmissive: THREE.Color;
-  baseEmissiveInt: number;
-  baseOpacity: number;
-  baseTransparent: boolean;
-  baseDepthWrite: boolean;
-  canAnimateEmissive: boolean;
-}
-
-const GLOW_WARM = new THREE.Color('#e0684f');
-const GLOW_GOLD = new THREE.Color('#e5b449');
-const GLOW_TEAL = new THREE.Color('#4ca989');
-const GLOW_BLUE = new THREE.Color('#5c96c4');
-const GLOW_BILE = new THREE.Color('#86b058');
-const GLOW_VIOLET = new THREE.Color('#9a78c4');
-
-function applyCenteredScale(
-  mesh: THREE.Mesh,
-  basePos: THREE.Vector3,
-  localCenter: THREE.Vector3,
-  dx: number,
-  dy: number,
-  dz: number,
-  sx: number,
-  sy: number,
-  sz: number
-) {
-  mesh.position.set(
-    basePos.x + dx + localCenter.x * (1 - sx),
-    basePos.y + dy + localCenter.y * (1 - sy),
-    basePos.z + dz + localCenter.z * (1 - sz)
-  );
-  mesh.scale.set(sx, sy, sz);
-}
-
 interface InnerProps {
   system: SystemDefinition;
   selectedId: string | null;
@@ -160,8 +101,7 @@ interface InnerProps {
   showRelated: boolean;
   explodeAmount: number;
   cutPlane: CutPlaneState;
-  animationActive: boolean;
-  animationSpeed: number;
+  playback: Playback | null;
   darkTheme: boolean;
   suppressHover: boolean;
   isMobile: boolean;
@@ -172,7 +112,6 @@ interface InnerProps {
   focusRequest: { structureId: string; nonce: number } | null;
   onSelect: (structureId: string) => void;
   onHover: (payload: HoverPayload | null) => void;
-  onAnimationPhase?: (phase: string | null) => void;
   onLoadProgress: (pct: number) => void;
   onLoadReady: (info: SceneBoundsInfo) => void;
   onLoadError: (msg: string) => void;
@@ -188,8 +127,7 @@ const SystemSceneInner: React.FC<InnerProps> = ({
   showRelated,
   explodeAmount,
   cutPlane,
-  animationActive,
-  animationSpeed,
+  playback,
   darkTheme,
   suppressHover,
   isMobile,
@@ -200,13 +138,28 @@ const SystemSceneInner: React.FC<InnerProps> = ({
   focusRequest,
   onSelect,
   onHover,
-  onAnimationPhase,
   onLoadProgress,
   onLoadReady,
   onLoadError,
   onSceneStartLoad,
 }) => {
-  const { camera } = useThree();
+  const { camera, size, invalidate } = useThree();
+  const ticking = useRef(false);
+  useEffect(() => {
+    ticking.current = false;
+    if (!playback) return;
+    const wake = () => {
+      if (!playback.snapshot().playing || document.hidden) ticking.current = false;
+      invalidate();
+    };
+    const unsubscribe = playback.subscribe(wake);
+    document.addEventListener('visibilitychange', wake);
+    wake();
+    return () => {
+      unsubscribe();
+      document.removeEventListener('visibilitychange', wake);
+    };
+  }, [playback, invalidate]);
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
   const [sceneWrapper, setSceneWrapper] = useState<THREE.Group | null>(null);
   const [boundsInfo, setBoundsInfo] = useState<SceneBoundsInfo>(DEFAULT_BOUNDS);
@@ -225,36 +178,29 @@ const SystemSceneInner: React.FC<InnerProps> = ({
 
   const clipPlane = useMemo(() => new THREE.Plane(new THREE.Vector3(-1, 0, 0), 100), []);
   const currentExplodeRef = useRef(0);
-  const animPhaseRef = useRef(0);
-  const retractFactorRef = useRef(0);
   const pulseRef = useRef(0);
-  const lastPhaseStrRef = useRef<string | null>(null);
   const invRootScaleRef = useRef(1);
 
-  const reportPhase = (next: string | null) => {
-    if (next !== lastPhaseStrRef.current) {
-      lastPhaseStrRef.current = next;
-      onAnimationPhase?.(next);
-    }
-  };
+  // Preserve the preset direction and leave room for displacement on narrow stages.
+  useEffect(() => {
+    const x = boundsInfo.cutRanges.sagital;
+    const width = Math.min(1, (x.max - x.min) / system.canonicalSize);
+    const aspect = size.width / Math.max(1, size.height);
+    camera.zoom = playback ? 0.82 * Math.min(1, aspect / Math.max(width, 0.35)) : 1;
+    camera.updateProjectionMatrix();
+    invalidate();
+  }, [camera, size, boundsInfo, system, playback, invalidate]);
 
   // Load GLB cleanly whenever system.id changes
   useEffect(() => {
     let cancelled = false;
+    let loaded: THREE.Group | undefined;
     onSceneStartLoad();
     onLoadProgress(4);
-    reportPhase(null);
 
-    const prevMetas = metasRef.current;
     metasRef.current = [];
     setSceneWrapper(null);
-    for (const m of prevMetas) {
-      m.material.dispose();
-      m.mesh.geometry?.dispose();
-    }
     currentExplodeRef.current = 0;
-    animPhaseRef.current = 0;
-    retractFactorRef.current = 0;
 
     async function load() {
       try {
@@ -268,34 +214,15 @@ const SystemSceneInner: React.FC<InnerProps> = ({
           system.modelUrl,
           (gltf) => {
             if (cancelled) {
-              gltf.scene.traverse((obj) => {
-                if ((obj as THREE.Mesh).isMesh) {
-                  (obj as THREE.Mesh).geometry?.dispose();
-                }
-              });
+              disposeModel(gltf.scene);
               return;
             }
 
             const rawRoot = gltf.scene;
             const wrapper = new THREE.Group();
             wrapper.add(rawRoot);
-
-            if (!system.useNativeTransform) {
-              rawRoot.updateMatrixWorld(true);
-              const rawBox = new THREE.Box3().setFromObject(rawRoot);
-              const rawCenter = new THREE.Vector3();
-              const rawSize = new THREE.Vector3();
-              rawBox.getCenter(rawCenter);
-              rawBox.getSize(rawSize);
-              const maxDim = Math.max(0.001, rawSize.x, rawSize.y, rawSize.z);
-              const uniformScale = system.canonicalSize / maxDim;
-              rawRoot.scale.setScalar(uniformScale);
-              rawRoot.position.set(
-                -rawCenter.x * uniformScale,
-                -rawCenter.y * uniformScale,
-                -rawCenter.z * uniformScale
-              );
-            }
+            normalizeModel(rawRoot, system);
+            loaded = rawRoot;
 
             wrapper.updateMatrixWorld(true);
             const fullBox = new THREE.Box3().setFromObject(wrapper);
@@ -355,6 +282,7 @@ const SystemSceneInner: React.FC<InnerProps> = ({
                 clipShadows: false,
               });
 
+              for (const original of [mesh.material].flat()) original.dispose();
               mesh.material = mat;
               mesh.userData.structureId = structure.id;
 
@@ -479,20 +407,11 @@ const SystemSceneInner: React.FC<InnerProps> = ({
     load();
     return () => {
       cancelled = true;
+      if (loaded) disposeModel(loaded);
+      metasRef.current = [];
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [system.id]);
-
-  // Dispose on unmount
-  useEffect(() => {
-    return () => {
-      for (const m of metasRef.current) {
-        m.material.dispose();
-        m.mesh.geometry?.dispose();
-      }
-      metasRef.current = [];
-    };
-  }, []);
 
   // Update camera goal from preset
   useEffect(() => {
@@ -563,11 +482,18 @@ const SystemSceneInner: React.FC<InnerProps> = ({
     return set;
   }, [showRelated, selectedId, system]);
 
-  // Clear phase string when animation turns off
+  const flowRef = useRef<ReturnType<typeof createFlow> | null>(null);
   useEffect(() => {
-    if (!animationActive) reportPhase(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [animationActive, system.id]);
+    if (!sceneWrapper || !playback || !metasRef.current.length) return;
+    const flow = createFlow(system, metasRef.current, playback, clipPlane);
+    sceneWrapper.add(flow.mesh);
+    flowRef.current = flow;
+    return () => {
+      sceneWrapper.remove(flow.mesh);
+      flow.dispose();
+      flowRef.current = null;
+    };
+  }, [sceneWrapper, system, playback, clipPlane]);
 
   // Apply material state
   useEffect(() => {
@@ -597,7 +523,7 @@ const SystemSceneInner: React.FC<InnerProps> = ({
       const isHovered = !suppressHover && id === hoveredId;
       const isFlash = quizFlash && quizFlash.structureId === id;
 
-      if (isHidden) {
+      if (isHidden || (playback && system.id === 'mama' && !m.structure.animRole)) {
         m.mesh.visible = false;
         continue;
       }
@@ -650,7 +576,8 @@ const SystemSceneInner: React.FC<InnerProps> = ({
         emCol.copy(hoverColor);
         emInt = darkTheme ? 0.16 : 0.12;
         canAnimEm = false;
-      } else if (displayMode === 'xray') {
+      } else if (displayMode === 'xray' || (playback && isContext(m.structure)) ||
+        (playback?.simulation.id === 'blood' && m.structure.meshId === 'ventricular-wall')) {
         mat.color.copy(baseCol);
         tr = true;
         op = isHovered ? 0.48 : darkTheme ? 0.17 : 0.22;
@@ -678,7 +605,10 @@ const SystemSceneInner: React.FC<InnerProps> = ({
       m.baseDepthWrite = dw;
       m.canAnimateEmissive = canAnimEm;
     }
+    invalidate();
   }, [
+    invalidate,
+    playback,
     sceneWrapper,
     system,
     selectedId,
@@ -696,7 +626,7 @@ const SystemSceneInner: React.FC<InnerProps> = ({
     tourHighlightIds,
   ]);
 
-  // Upgraded biomechanical & physiological animation loop (22 modes)
+  // Camera damping is independent of the physiological clock.
   useFrame((_, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);
 
@@ -719,533 +649,16 @@ const SystemSceneInner: React.FC<InnerProps> = ({
       1 - Math.exp(-dt * 9)
     );
 
-    const animId = system.animation?.id;
-    const isRetractMode = animId === 'reveal-brain' || (animId === 'lymph-flow' && system.id === 'ganglio');
-
-    const targetRetract = animationActive && isRetractMode ? 1 : 0;
-    retractFactorRef.current = THREE.MathUtils.lerp(
-      retractFactorRef.current,
-      targetRetract,
-      1 - Math.exp(-dt * 5.2)
-    );
-
-    if (animationActive && animId && animId !== 'reveal-brain') {
-      const baseSpeed =
-        animId === 'heartbeat' ? 7.54
-        : animId === 'phonation' ? 16.0
-        : animId === 'auditory-wave' ? 3.2
-        : animId === 'muscle-contraction' ? 2.4
-        : animId === 'pulse-wave' ? 3.8
-        : animId === 'neural-impulse' ? 3.0
-        : animId === 'swallowing' ? 1.9
-        : animId === 'peristalsis' ? 1.85
-        : animId === 'cellular-activity' ? 1.65
-        : animId === 'placental-exchange' ? 1.95
-        : animId === 'hepato-flow' || animId === 'renal-flow' || animId === 'lymph-flow' ? 2.1
-        : animId === 'eye-reflex' ? 1.5
-        : animId === 'bladder-cycle' ? 1.25
-        : animId === 'thermoregulation' ? 1.4
-        : 1.55;
-      animPhaseRef.current += dt * baseSpeed * animationSpeed;
-    } else if (!animationActive) {
-      animPhaseRef.current = THREE.MathUtils.lerp(
-        animPhaseRef.current,
-        0,
-        1 - Math.exp(-dt * 6)
-      );
-    }
-
     if (quizHighlightId) pulseRef.current += dt * 4.2;
-
-    const exp = currentExplodeRef.current;
-    const ph = animPhaseRef.current;
-    const retract = retractFactorRef.current;
-    const cyc = ((ph / (Math.PI * 2)) % 1 + 1) % 1;
-    const sin01 = (Math.sin(ph) + 1) * 0.5;
-    const invS = invRootScaleRef.current;
-
-    // Live physiological phase label updates (only triggers React when string changes)
-    if (animationActive && animId) {
-      switch (animId) {
-        case 'breathing':
-          reportPhase(
-            system.id === 'diafragma'
-              ? Math.cos(ph) >= 0 ? 'Inspiración · descenso diafragmático' : 'Espiración · ascenso en cúpula'
-              : Math.cos(ph) >= 0 ? 'Inspiración · elevación costal' : 'Espiración · retroceso elástico'
-          );
-          break;
-        case 'muscle-contraction':
-          reportPhase(
-            system.id === 'articulaciones'
-              ? Math.sin(ph) >= 0 ? 'Tensión ligamentaria y cápsula' : 'Descarga articular / reposo'
-              : Math.sin(ph) >= 0 ? 'Contracción agonista' : 'Relajación / antagonistas'
-          );
-          break;
-        case 'heartbeat':
-          reportPhase(
-            cyc < 0.18 ? 'Sístole auricular'
-            : cyc < 0.42 ? 'Sístole ventricular (S1)'
-            : cyc < 0.62 ? 'Eyección arterial'
-            : 'Diástole ventricular (S2)'
-          );
-          break;
-        case 'pulse-wave':
-          reportPhase(cyc < 0.55 ? '120/80 mmHg · Onda sistólica' : 'Diástole y retorno venoso');
-          break;
-        case 'reveal-brain':
-          reportPhase('Corteza izq. retraída · Interior');
-          break;
-        case 'neural-impulse':
-          reportPhase(
-            system.id === 'nervios'
-              ? cyc < 0.38 ? 'Impulso craneal y plexo braquial' : cyc < 0.72 ? 'Conducción toracoabdominal' : 'Conducción ciática / miembro inf.'
-              : cyc < 0.45 ? 'Impulso cervical (C1–C8)' : cyc < 0.78 ? 'Impulso torácico (T1–T12)' : 'Cola de caballo (L2–S5)'
-          );
-          break;
-        case 'ventilation':
-          reportPhase(Math.cos(ph) >= 0 ? 'Inspiración alveolar' : 'Espiración pasiva');
-          break;
-        case 'phonation':
-          reportPhase(sin01 > 0.5 ? 'Fonación · Vibración glótica' : 'Ciclo glótico activo');
-          break;
-        case 'airflow':
-          reportPhase(cyc < 0.5 ? 'Inspiración · Ventilación sinusal' : 'Espiración nasal');
-          break;
-        case 'peristalsis':
-          reportPhase('Onda peristáltica · Propulsión');
-          break;
-        case 'swallowing':
-          reportPhase(
-            system.id === 'dientes'
-              ? cyc < 0.5 ? 'Fase oral · Oclusión masticatoria' : 'Relajación y trituración'
-              : system.id === 'lengua'
-                ? cyc < 0.45 ? 'Impulsión lingual del bolo' : 'Elevación del dorso lingual'
-                : system.id === 'faringe'
-                  ? cyc < 0.4 ? 'Fase faríngea · Cierre velofaríngeo' : 'Onda constrictora faríngea'
-                  : cyc < 0.45 ? 'Peristalsis primaria esofágica' : 'Relajación EEI · paso gástrico'
-          );
-          break;
-        case 'hepato-flow':
-          reportPhase(
-            system.id === 'salivales'
-              ? cyc < 0.5 ? 'Secreción acinar seromucosa' : 'Flujo por conductos salivales'
-              : system.id === 'vesicula'
-                ? cyc < 0.5 ? 'Llenado biliar vesicular' : 'Contracción y flujo al colédoco'
-                : cyc < 0.5 ? 'Perfusión portal y arterial' : 'Secreción biliar / pancreática'
-          );
-          break;
-        case 'renal-flow':
-          reportPhase(cyc < 0.48 ? 'Filtración glomerular renal' : 'Peristalsis ureteral');
-          break;
-        case 'bladder-cycle':
-          reportPhase(Math.cos(ph) >= 0 ? 'Llenado vesical (relajación)' : 'Vaciamiento (detrusor)');
-          break;
-        case 'endocrine-pulse':
-          reportPhase(
-            system.id === 'hipofisis'
-              ? 'Pulsos hipotálamo-hipofisarios'
-              : system.id === 'pineal'
-                ? 'Secreción circadiana de melatonina'
-                : 'Perfusión y secreción hormonal'
-          );
-          break;
-        case 'lymph-flow':
-          reportPhase(
-            system.id === 'ganglio'
-              ? cyc < 0.35 ? 'Aferentes → Corteza (B)'
-              : cyc < 0.68 ? 'Paracorteza (T) → Médula'
-              : 'Salida por hilio eferente'
-              : system.id === 'timo'
-                ? 'Maduración linfocitaria T tímica'
-                : system.id === 'amigdalas'
-                  ? 'Vigilancia inmune · anillo de Waldeyer'
-                  : 'Filtración esplénica activa'
-          );
-          break;
-        case 'eye-reflex':
-          reportPhase(Math.sin(ph) >= 0 ? 'Miosis y acomodación cercana' : 'Midriasis y visión lejana');
-          break;
-        case 'auditory-wave':
-          reportPhase(
-            cyc < 0.32 ? 'Vibración timpánica'
-            : cyc < 0.65 ? 'Amplificación osicular'
-            : 'Transducción coclear (VIII)'
-          );
-          break;
-        case 'thermoregulation':
-          reportPhase(Math.sin(ph) >= 0 ? 'Vasodilatación y sudoración' : 'Termoconservación cutánea');
-          break;
-        case 'pelvic-perfusion':
-          reportPhase('Perfusión pelviana activa');
-          break;
-        case 'cellular-activity':
-          reportPhase(
-            system.id === 'celula'
-              ? cyc < 0.35 ? 'Respiración mitocondrial (ATP)'
-                : cyc < 0.7 ? 'Síntesis RE → aparato de Golgi'
-                : 'Transporte vesicular y membrana'
-              : system.id === 'lobulillo'
-                ? cyc < 0.5 ? 'Tríada portal → vena central' : 'Secreción biliar al canalículo'
-                : cyc < 0.5 ? 'Hematopoyesis mieloide / eritroide' : 'Migración al sinusoide venoso'
-          );
-          break;
-        case 'placental-exchange':
-          reportPhase(
-            system.id === 'placenta'
-              ? cyc < 0.5 ? 'Perfusión materna · intervelloso' : 'Intercambio O₂ y nutrientes fetales'
-              : cyc < 0.5 ? 'Síntesis alveolar (prolactina)' : 'Eyección ductal (oxitocina)'
-          );
-          break;
-      }
+    if (playback && sceneWrapper && !document.hidden && playback.snapshot().playing) {
+      if (ticking.current) playback.advance(rawDelta);
+      else invalidate();
+      ticking.current = true;
     }
-
-    // Precompute heartbeat waves
-    const atrialBeat = animId === 'heartbeat' && animationActive && cyc > 0.03 && cyc < 0.2 ? Math.sin(((cyc - 0.03) / 0.17) * Math.PI) : 0;
-    const ventBeat = animId === 'heartbeat' && animationActive && cyc > 0.16 && cyc < 0.46 ? Math.sin(((cyc - 0.16) / 0.3) * Math.PI) : 0;
-    const vesselPulse = animId === 'heartbeat' && animationActive && cyc > 0.25 && cyc < 0.62 ? Math.sin(((cyc - 0.25) / 0.37) * Math.PI) : 0;
-
-    for (const m of metasRef.current) {
-      let dx = m.explodeDir.x * exp;
-      let dy = m.explodeDir.y * exp;
-      let dz = m.explodeDir.z * exp;
-      let rx = m.baseRot.x;
-      let ry = m.baseRot.y;
-      let rz = m.baseRot.z;
-      let sx = m.baseScale.x;
-      let sy = m.baseScale.y;
-      let sz = m.baseScale.z;
-
-      const role = m.structure.animRole;
-      const order = m.structure.animOrder ?? 0;
-
-      // Reset animated material baseline safely when inactive
-      let glowCol: THREE.Color | null = null;
-      let glowInt = 0;
-
-      if (animationActive || retract > 0.01) {
-        if (animId === 'breathing' && animationActive) {
-          if (role === 'sternum') {
-            dy += sin01 * 0.035;
-            dz += sin01 * 0.055;
-          } else if (role === 'rib' || role === 'cartilage') {
-            const ribFactor = Math.min(1, Math.max(0.25, m.ribIndex / 9));
-            dx += m.sideSign * sin01 * 0.055 * ribFactor;
-            dy += sin01 * 0.028 * (1.1 - ribFactor * 0.35);
-            dz += sin01 * 0.048 * (role === 'cartilage' ? 1.15 : 0.72);
-            rz += m.sideSign * sin01 * 0.048 * ribFactor;
-          } else if (role === 'diaphragm-dome') {
-            dy -= sin01 * 0.095 * invS;
-            sx *= 1 + sin01 * 0.035;
-            sz *= 1 + sin01 * 0.035;
-            sy *= 1 - sin01 * 0.045;
-            glowCol = GLOW_TEAL;
-            glowInt = sin01 * 0.22;
-          } else if (role === 'lung-lobe') {
-            const f = 1 + sin01 * 0.05;
-            sx *= f; sy *= 1 + sin01 * 0.04; sz *= f;
-            glowCol = GLOW_TEAL;
-            glowInt = sin01 * 0.14;
-          } else if (role === 'gi-segment') {
-            sx *= 1 - sin01 * 0.035; sz *= 1 - sin01 * 0.035;
-            glowCol = GLOW_GOLD;
-            glowInt = sin01 * 0.2;
-          } else if (role === 'artery' || role === 'vein') {
-            glowCol = role === 'artery' ? GLOW_WARM : GLOW_BLUE;
-            glowInt = sin01 * 0.2;
-          }
-        } else if (animId === 'heartbeat' && animationActive) {
-          if (role === 'atrium') {
-            const f = 1 - atrialBeat * 0.075;
-            sx *= f; sy *= f; sz *= f;
-            glowCol = GLOW_WARM;
-            glowInt = atrialBeat * 0.24;
-          } else if (role === 'ventricle') {
-            const f = 1 - ventBeat * 0.088;
-            sx *= f; sy *= 1 - ventBeat * 0.055; sz *= f;
-            rz += ventBeat * 0.035;
-            glowCol = GLOW_WARM;
-            glowInt = ventBeat * 0.3;
-          } else if (role === 'great-vessel') {
-            const f = 1 + vesselPulse * 0.032;
-            sx *= f; sz *= f;
-            glowCol = GLOW_WARM;
-            glowInt = vesselPulse * 0.16;
-          }
-        } else if (animId === 'ventilation' && animationActive) {
-          if (role === 'lung-lobe') {
-            const f = 1 + sin01 * 0.068;
-            sx *= f; sy *= 1 + sin01 * 0.055; sz *= f;
-            glowCol = GLOW_TEAL;
-            glowInt = sin01 * 0.14;
-          } else if (role === 'airway') {
-            const f = 1 + sin01 * 0.028;
-            sx *= f; sz *= f;
-            glowCol = GLOW_BLUE;
-            glowInt = sin01 * 0.12;
-          }
-        } else if (animId === 'reveal-brain') {
-          if (role === 'left-cortex') {
-            dx -= retract * 0.55 * invS;
-            dy += retract * 0.08 * invS;
-            if (m.canAnimateEmissive) {
-              m.material.transparent = retract > 0.02 || m.baseTransparent;
-              m.material.opacity = THREE.MathUtils.lerp(m.baseOpacity, 0.12, retract);
-              m.material.depthWrite = retract < 0.05 ? m.baseDepthWrite : false;
-            }
-          } else if (animationActive && m.structure.regionKey !== 'lobulos') {
-            glowCol = m.structure.regionKey === 'ventriculos' ? GLOW_BLUE : GLOW_VIOLET;
-            glowInt = 0.08 + sin01 * 0.14;
-          }
-        } else if (animId === 'muscle-contraction' && animationActive) {
-          const wAg = (Math.sin(ph) + 1) * 0.5;
-          const wAnt = (Math.sin(ph + Math.PI) + 1) * 0.5;
-          if (role === 'muscle-respiratory') {
-            dy -= wAg * 0.025 * invS;
-            sx *= 1 + wAg * 0.03; sz *= 1 + wAg * 0.03;
-            glowCol = GLOW_TEAL; glowInt = wAg * 0.18;
-          } else if (role === 'muscle-agonist') {
-            sx *= 1 + wAg * 0.045; sz *= 1 + wAg * 0.045; sy *= 1 - wAg * 0.025;
-            glowCol = GLOW_WARM; glowInt = wAg * 0.22;
-          } else if (role === 'muscle-antagonist') {
-            sx *= 1 + wAnt * 0.045; sz *= 1 + wAnt * 0.045; sy *= 1 - wAnt * 0.025;
-            glowCol = GLOW_GOLD; glowInt = wAnt * 0.18;
-          } else if (role === 'joint-ligament') {
-            const w = Math.max(0, Math.sin(ph - order * 0.35));
-            sx *= 1 + w * 0.025; sz *= 1 + w * 0.025;
-            glowCol = GLOW_GOLD; glowInt = w * 0.24;
-          }
-        } else if (animId === 'pulse-wave' && animationActive) {
-          if (role === 'artery') {
-            const wave = Math.max(0, Math.sin(ph - order * 0.72));
-            sx *= 1 + wave * 0.045; sz *= 1 + wave * 0.045;
-            glowCol = GLOW_WARM; glowInt = wave * 0.32;
-          } else if (role === 'vein') {
-            const wave = (Math.sin(ph * 0.5 + Math.PI) + 1) * 0.5;
-            glowCol = GLOW_BLUE; glowInt = wave * 0.14;
-          }
-        } else if (animId === 'neural-impulse' && animationActive) {
-          if (role === 'cord' || role === 'nerve-root') {
-            const w = Math.max(0, Math.sin(ph - order * 0.55));
-            const pulse = w * w;
-            sx *= 1 + pulse * 0.02; sz *= 1 + pulse * 0.02;
-            glowCol = GLOW_GOLD; glowInt = 0.06 + pulse * 0.42;
-          }
-        } else if (animId === 'phonation' && animationActive) {
-          if (role === 'vocal-fold') {
-            dx += Math.sin(ph * 2.5) * 0.015 * invS;
-            sx *= 1 + Math.sin(ph * 2.0) * 0.04;
-            glowCol = GLOW_GOLD; glowInt = 0.15 + sin01 * 0.22;
-          } else if (role === 'larynx-muscle') {
-            const w = (Math.sin(ph * 0.4) + 1) * 0.5;
-            sx *= 1 + w * 0.03; sz *= 1 + w * 0.03;
-            glowCol = GLOW_WARM; glowInt = w * 0.18;
-          }
-        } else if (animId === 'airflow' && animationActive) {
-          if (role === 'airway' || role === 'sinus' || role === 'nerve-root') {
-            const w = Math.max(0, Math.sin(ph - order * 0.85));
-            glowCol = role === 'nerve-root' ? GLOW_GOLD : GLOW_TEAL;
-            glowInt = w * 0.3;
-          }
-        } else if (animId === 'peristalsis' && animationActive) {
-          if (role === 'gi-segment') {
-            const w = Math.max(0, Math.sin(ph - order * 0.9));
-            const squeeze = 1 - w * 0.065;
-            sx *= squeeze; sz *= squeeze;
-            glowCol = GLOW_WARM; glowInt = w * 0.26;
-          } else if (role === 'artery') {
-            glowCol = GLOW_WARM; glowInt = sin01 * 0.18;
-          }
-        } else if (animId === 'swallowing' && animationActive) {
-          if (role === 'gi-segment') {
-            if (system.id === 'dientes') {
-              const bite = Math.max(0, Math.sin(ph));
-              dy += (order % 2 === 0 ? -1 : 1) * bite * 0.018 * invS;
-              glowCol = GLOW_GOLD; glowInt = bite * 0.22;
-            } else {
-              const w = Math.max(0, Math.sin(ph - order * 0.72));
-              const squeeze = 1 - w * 0.055;
-              sx *= squeeze; sz *= squeeze;
-              glowCol = GLOW_WARM; glowInt = w * 0.28;
-            }
-          } else if (role === 'salivary-duct') {
-            const w = Math.max(0, Math.sin(ph - order * 0.5));
-            glowCol = GLOW_TEAL; glowInt = w * 0.32;
-          } else if (role === 'nerve-root') {
-            const w = Math.max(0, Math.sin(ph - order * 0.6));
-            glowCol = GLOW_GOLD; glowInt = w * 0.3;
-          } else if (role === 'artery' || role === 'vein') {
-            glowCol = role === 'artery' ? GLOW_WARM : GLOW_BLUE;
-            glowInt = sin01 * 0.2;
-          }
-        } else if (animId === 'hepato-flow' && animationActive) {
-          if (role === 'gland') {
-            const f = 1 + sin01 * 0.025;
-            sx *= f; sy *= f; sz *= f;
-            glowCol = GLOW_WARM; glowInt = sin01 * 0.1;
-          } else if (role === 'duct' || role === 'salivary-duct') {
-            const w = Math.max(0, Math.sin(ph + Math.PI - order * 0.6));
-            glowCol = role === 'salivary-duct' || system.id === 'salivales' ? GLOW_TEAL : GLOW_BILE;
-            glowInt = w * 0.34;
-          } else if (role === 'artery' || role === 'vein') {
-            const w = Math.max(0, Math.sin(ph - order * 0.65));
-            glowCol = role === 'artery' ? GLOW_WARM : GLOW_VIOLET;
-            glowInt = w * 0.26;
-          }
-        } else if (animId === 'renal-flow' && animationActive) {
-          if (role === 'kidney') {
-            const f = 1 + Math.max(0, Math.sin(ph)) * 0.032;
-            sx *= f; sy *= f; sz *= f;
-            glowCol = GLOW_WARM; glowInt = Math.max(0, Math.sin(ph)) * 0.18;
-          } else if (role === 'ureter') {
-            const w = Math.max(0, Math.sin(ph - 1.1));
-            sx *= 1 - w * 0.06; sz *= 1 - w * 0.06;
-            glowCol = GLOW_GOLD; glowInt = w * 0.3;
-          } else if (role === 'artery') {
-            glowCol = GLOW_WARM; glowInt = Math.max(0, Math.sin(ph + 0.5)) * 0.28;
-          }
-        } else if (animId === 'bladder-cycle' && animationActive) {
-          if (role === 'bladder') {
-            const f = 1 + (sin01 - 0.5) * 0.14;
-            sx *= f; sy *= 1 + (sin01 - 0.5) * 0.12; sz *= f;
-            glowCol = GLOW_GOLD; glowInt = sin01 * 0.14;
-          } else if (role === 'ureter') {
-            glowCol = GLOW_GOLD; glowInt = (1 - sin01) * 0.24;
-          } else if (role === 'duct') {
-            glowCol = GLOW_TEAL; glowInt = (1 - sin01) * 0.28;
-          }
-        } else if (animId === 'endocrine-pulse' && animationActive) {
-          if (role === 'gland') {
-            const f = 1 + sin01 * 0.035;
-            sx *= f; sy *= f; sz *= f;
-            glowCol = GLOW_GOLD; glowInt = sin01 * 0.18;
-          } else if (role === 'artery' || role === 'vein') {
-            glowCol = role === 'artery' ? GLOW_WARM : GLOW_BLUE;
-            glowInt = sin01 * 0.25;
-          } else if (role === 'nerve-root') {
-            glowCol = GLOW_GOLD; glowInt = sin01 * 0.24;
-          }
-        } else if (animId === 'lymph-flow') {
-          if (role === 'capsule' && system.id === 'ganglio') {
-            dz += retract * 0.48 * invS;
-            if (m.canAnimateEmissive) {
-              m.material.transparent = retract > 0.02 || m.baseTransparent;
-              m.material.opacity = THREE.MathUtils.lerp(m.baseOpacity, 0.12, retract);
-              m.material.depthWrite = retract < 0.05 ? m.baseDepthWrite : false;
-            }
-          } else if (animationActive && (role === 'lymph-node-zone' || role === 'artery' || role === 'vein')) {
-            const w = Math.max(0, Math.sin(ph - order * 0.85));
-            glowCol = role === 'artery' ? GLOW_WARM : role === 'vein' ? GLOW_BLUE : GLOW_VIOLET;
-            glowInt = 0.05 + w * 0.34;
-          }
-        } else if (animId === 'eye-reflex' && animationActive) {
-          if (role === 'iris') {
-            const f = 1 - sin01 * 0.06;
-            sx *= f; sy *= f;
-            glowCol = GLOW_BLUE; glowInt = sin01 * 0.18;
-          } else if (role === 'lens') {
-            const f = 1 + sin01 * 0.08;
-            sz *= f;
-            glowCol = GLOW_TEAL; glowInt = sin01 * 0.22;
-          } else if (role === 'eye-muscle') {
-            const w = Math.sin(ph * 0.8);
-            const isLat = m.structure.meshId.includes('lateral');
-            const factor = isLat ? Math.max(0, w) : Math.max(0, -w);
-            sx *= 1 + factor * 0.035;
-            glowCol = GLOW_WARM; glowInt = factor * 0.22;
-          } else if (role === 'nerve-root') {
-            glowCol = GLOW_GOLD; glowInt = 0.08 + sin01 * 0.2;
-          }
-        } else if (animId === 'auditory-wave' && animationActive) {
-          if (role === 'tympanum') {
-            dx += Math.sin(ph * 3.0) * 0.018 * invS;
-            glowCol = GLOW_GOLD; glowInt = Math.max(0, Math.sin(ph)) * 0.3;
-          } else if (role === 'ossicle') {
-            const w = Math.max(0, Math.sin(ph - order * 0.55));
-            dx += Math.sin(ph * 3.0 - order * 0.4) * 0.012 * invS;
-            glowCol = GLOW_GOLD; glowInt = w * 0.3;
-          } else if (role === 'cochlea' || role === 'nerve-root') {
-            const w = Math.max(0, Math.sin(ph - order * 0.7));
-            glowCol = role === 'cochlea' ? GLOW_TEAL : GLOW_GOLD;
-            glowInt = 0.05 + w * 0.34;
-          }
-        } else if (animId === 'thermoregulation' && animationActive) {
-          if (role === 'skin-vessel') {
-            const f = 1 + sin01 * 0.06;
-            sx *= f; sz *= f;
-            glowCol = m.structure.meshId === 'arteries' ? GLOW_WARM : GLOW_BLUE;
-            glowInt = sin01 * 0.32;
-          } else if (role === 'skin-appendage') {
-            const f = 1 + sin01 * 0.05;
-            sx *= f; sy *= f; sz *= f;
-            glowCol = GLOW_TEAL; glowInt = sin01 * 0.24;
-          } else if (role === 'nerve-root') {
-            glowCol = GLOW_GOLD; glowInt = sin01 * 0.2;
-          }
-        } else if (animId === 'pelvic-perfusion' && animationActive) {
-          if (role === 'artery' || role === 'vein') {
-            const w = Math.max(0, Math.sin(ph - order * 0.65));
-            glowCol = role === 'artery' ? GLOW_WARM : GLOW_BLUE;
-            glowInt = w * 0.28;
-          } else if (role === 'uterus-organ' || role === 'gland') {
-            const f = 1 + sin01 * 0.022;
-            sx *= f; sy *= f; sz *= f;
-            glowCol = GLOW_WARM; glowInt = sin01 * 0.1;
-          } else if (role === 'duct') {
-            const w = Math.max(0, Math.sin(ph - order * 0.7));
-            glowCol = GLOW_GOLD; glowInt = w * 0.22;
-          }
-        } else if (animId === 'cellular-activity' && animationActive) {
-          if (role === 'organelle') {
-            const w = (Math.sin(ph - order * 0.65) + 1) * 0.5;
-            const f = 1 + w * 0.042;
-            sx *= f; sy *= f; sz *= f;
-            glowCol = order % 3 === 0 ? GLOW_VIOLET : order % 3 === 1 ? GLOW_TEAL : GLOW_GOLD;
-            glowInt = 0.06 + w * 0.26;
-          } else if (role === 'artery' || role === 'vein' || role === 'duct') {
-            const w = Math.max(0, Math.sin(ph - order * 0.65));
-            glowCol = role === 'artery' ? GLOW_WARM : role === 'vein' ? GLOW_BLUE : GLOW_BILE;
-            glowInt = w * 0.3;
-          }
-        } else if (animId === 'placental-exchange' && animationActive) {
-          if (role === 'placental-vessel') {
-            const w = Math.max(0, Math.sin(ph - order * 0.75));
-            sx *= 1 + w * 0.032; sz *= 1 + w * 0.032;
-            glowCol = order % 2 === 0 ? GLOW_WARM : GLOW_BLUE;
-            glowInt = 0.05 + w * 0.3;
-          } else if (role === 'gland') {
-            const f = 1 + sin01 * 0.038;
-            sx *= f; sy *= f; sz *= f;
-            glowCol = GLOW_GOLD; glowInt = sin01 * 0.22;
-          } else if (role === 'duct') {
-            const w = Math.max(0, Math.sin(ph - order * 0.65));
-            sx *= 1 + w * 0.03; sz *= 1 + w * 0.03;
-            glowCol = GLOW_TEAL; glowInt = w * 0.32;
-          }
-        }
-      }
-
-      // Restore retracted material transparency cleanly if retract reaches 0
-      if (isRetractMode && (role === 'left-cortex' || role === 'capsule') && retract <= 0.01 && m.canAnimateEmissive) {
-        m.material.transparent = m.baseTransparent;
-        m.material.opacity = m.baseOpacity;
-        m.material.depthWrite = m.baseDepthWrite;
-      }
-
-      applyCenteredScale(m.mesh, m.basePos, m.localCenter, dx, dy, dz, sx, sy, sz);
-      m.mesh.rotation.set(rx, ry, rz);
-
-      if (quizHighlightId && m.structure.id === quizHighlightId) {
-        m.material.emissiveIntensity = 0.28 + (Math.sin(pulseRef.current) + 1) * 0.3;
-      } else if (m.canAnimateEmissive) {
-        if (glowCol && glowInt > 0.002) {
-          m.material.emissive.copy(glowCol);
-          m.material.emissiveIntensity = glowInt;
-        } else {
-          m.material.emissive.copy(m.baseEmissive);
-          m.material.emissiveIntensity = m.baseEmissiveInt;
-        }
-      }
-    }
+    if (cameraGoalRef.current.active || Math.abs(currentExplodeRef.current - explodeAmount) > 0.001) invalidate();
+    animateMeshes(metasRef.current, system, playback, invRootScaleRef.current,
+      currentExplodeRef.current, quizHighlightId, pulseRef.current);
+    flowRef.current?.update();
   });
 
   const cutVisualTransform = useMemo(() => {
@@ -1310,10 +723,14 @@ const SystemSceneInner: React.FC<InnerProps> = ({
   return (
     <>
       <ambientLight intensity={darkTheme ? 0.46 : 0.72} color={darkTheme ? '#f5e8d6' : '#fffaf2'} />
-      <directionalLight position={[4.5, 6.5, 5.5]} intensity={darkTheme ? 1.75 : 1.55} color="#fff4e2" />
-      <directionalLight position={[-5, 2.5, 3]} intensity={darkTheme ? 0.56 : 0.66} color={darkTheme ? '#9bb0c4' : '#ebe5dc'} />
-      <directionalLight position={[0, 3.5, -5.5]} intensity={darkTheme ? 1.15 : 0.72} color="#fde6c4" />
-      <directionalLight position={[0, -4, 3]} intensity={0.28} color="#c2b29f" />
+      {darkTheme ? <>
+        <directionalLight position={[4.5, 6.5, 5.5]} intensity={1.75} color="#fff4e2" />
+        <directionalLight position={[-5, 2.5, 3]} intensity={0.56} color="#9bb0c4" />
+        <directionalLight position={[0, 3.5, -5.5]} intensity={1.15} color="#fde6c4" />
+        <directionalLight position={[0, -4, 3]} intensity={0.28} color="#c2b29f" />
+      </> : ivoryLights.map(([intensity, color, position]) => (
+        <directionalLight key={color} intensity={intensity} color={color} position={position} />
+      ))}
 
       <Environment resolution={isMobile ? 128 : 256} frames={1}>
         <Lightformer form="ring" intensity={1.35} position={[0, 8, 2]} rotation={[Math.PI / 2, 0, 0]} scale={10} color="#fff7eb" />
@@ -1405,8 +822,7 @@ export interface Viewport3DProps {
   showRelated: boolean;
   explodeAmount: number;
   cutPlane: CutPlaneState;
-  animationActive: boolean;
-  animationSpeed: number;
+  playback: Playback | null;
   darkTheme: boolean;
   suppressHover: boolean;
   quizHighlightId: string | null;
@@ -1416,7 +832,6 @@ export interface Viewport3DProps {
   focusRequest: { structureId: string; nonce: number } | null;
   onSelect: (structureId: string) => void;
   onHover: (payload: HoverPayload | null) => void;
-  onAnimationPhase?: (phase: string | null) => void;
 }
 
 export const Viewport3D: React.FC<Viewport3DProps> = (props) => {
@@ -1437,9 +852,10 @@ export const Viewport3D: React.FC<Viewport3DProps> = (props) => {
   }, []);
 
   return (
-    <div className="atelier-stage relative h-full w-full touch-none select-none overflow-hidden">
+    <div className={`${props.playback ? '' : 'atelier-stage'} relative h-full w-full touch-none select-none overflow-hidden`}>
       <WebGLErrorBoundary>
         <Canvas
+          frameloop={props.playback ? 'demand' : 'always'}
           camera={{ position: props.system.cameraPresets[0].position, fov: 38, near: 0.04, far: 60 }}
           dpr={isMobile ? [1, 1.5] : [1, 2]}
           gl={{
@@ -1459,8 +875,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = (props) => {
             showRelated={props.showRelated}
             explodeAmount={props.explodeAmount}
             cutPlane={props.cutPlane}
-            animationActive={props.animationActive}
-            animationSpeed={props.animationSpeed}
+            playback={props.playback}
             darkTheme={props.darkTheme}
             suppressHover={props.suppressHover}
             isMobile={isMobile}
@@ -1471,7 +886,6 @@ export const Viewport3D: React.FC<Viewport3DProps> = (props) => {
             focusRequest={props.focusRequest}
             onSelect={props.onSelect}
             onHover={props.onHover}
-            onAnimationPhase={props.onAnimationPhase}
             onLoadProgress={setLoadPct}
             onLoadReady={() => setLoaded(true)}
             onLoadError={setLoadError}

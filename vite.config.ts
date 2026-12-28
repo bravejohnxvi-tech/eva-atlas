@@ -15,9 +15,18 @@ export default defineConfig({
     chunkSizeWarningLimit: 1200,
     rollupOptions: {
       output: {
-        manualChunks: {
-          'vendor-three': ['three', '@react-three/fiber', '@react-three/drei', 'meshoptimizer'],
-          'vendor-firebase': ['firebase/app', 'firebase/auth', 'firebase/firestore'],
+        // Keep shared React and CommonJS helpers out of the lazy WebGL chunks.
+        manualChunks(id) {
+          if (
+            id.includes('vite/preload-helper') ||
+            id.includes('commonjsHelpers') ||
+            /node_modules\/(react|react-dom|scheduler)\//.test(id)
+          ) {
+            return 'vendor-react';
+          }
+          if (id.includes('/node_modules/three/')) return 'vendor-three';
+          if (/node_modules\/(@react-three|meshoptimizer|three-stdlib)\//.test(id)) return 'vendor-viewport';
+          if (/node_modules\/(@firebase|firebase)\//.test(id)) return 'vendor-firebase';
         },
       },
     },

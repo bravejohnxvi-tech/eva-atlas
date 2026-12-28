@@ -38,6 +38,8 @@ app.use(
   })
 );
 
+app.use('/thumbnails', express.static(path.join(distDir, 'thumbnails'), { maxAge: '30d', immutable: true }));
+
 app.use(express.static(distDir, { maxAge: '1h', index: false }));
 
 app.get('*', (_req, res) => {

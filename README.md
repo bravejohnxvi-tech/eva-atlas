@@ -7,7 +7,7 @@ Atlas anatómico humano 3D interactivo de código abierto en español, creado es
 ## Contenido: 12 sistemas · 42 láminas 3D · 1.304 estructuras
 
 - **Sistema Locomotor:** Esqueleto (242, respiración costal) · Músculos (177, contracción agonista/antagonista) · Articulaciones y ligamentos (197, tensión ligamentaria).
-- **Sistema Cardiovascular:** Corazón (11, ciclo bifásico 72 lpm) · Vasos (52, onda de pulso arterial).
+- **Sistema Cardiovascular:** Corazón (11, ciclo cardíaco de 72 lpm) · Vasos (52, onda de pulso arterial).
 - **Sistema Nervioso:** Encéfalo y ventrículos (19, retracción suave de corteza izquierda) · Médula espinal y columna (63, impulso neural C1→S5) · Nervios periféricos (41, conducción plexual y ciática).
 - **Sistema Respiratorio:** Nariz y senos paranasales (22, flujo aéreo) · Laringe (20, vibración glótica) · Pulmones (20, ventilación alveolar) · Diafragma (13, descenso inspiratorio en cúpula).
 - **Sistema Digestivo:** Dientes (33, oclusión masticatoria) · Lengua (13, impulsión lingual) · Glándulas salivales (15, secreción ductal) · Faringe (20, deglución) · Esófago (17, peristalsis primaria) · Estómago y tronco celíaco (9, peristalsis) · Intestinos y tenias (11, peristalsis) · Hígado y vías biliares (7, flujo portal/biliar) · Vesícula biliar (15, vaciamiento biliar) · Páncreas y vasos (16, secreción/flujo).
@@ -25,9 +25,41 @@ En total: **159 casos clínicos** y **143 paradas guiadas**.
 
 - **Menú Principal (`HomeMenu`):** vista panorámica de los 12 sistemas y acceso directo a cualquiera de las 42 láminas 3D, con buscador global instantáneo sobre las 1.304 estructuras y filtros por sistema.
 - **Selector agrupado dentro del visor:** cambio rápido entre láminas hermanas del mismo sistema o cualquiera de los 42 modelos sin salir del espacio 3D.
-- **Animaciones fisiológicas mejoradas:** 22 modos con escalado anclado al centroide de cada órgano, retracción suave con opacidad, indicador de fase en vivo y control de velocidad (`0.5× / 1× / 1.5×`).
+- **Simulaciones fisiológicas** con narración por fases, línea de tiempo, partículas 3D, telemetría y comparación de ritmos.
 - **Identidad visual Cupertino Cálido:** *Atelier Marfil* (claro) y *Atelier Carbón* (oscuro), superficies translúcidas, modo inmersivo (`I`) y optimización real para teléfonos desde `360px`, tablets, laptops y PC.
 - **Progreso opcional en la nube:** uso libre sin cuenta; con Google Sign-In guarda estructuras dominadas, favoritas, apuntes personales e historial de quizzes en Cloud Firestore.
+
+## Animaciones y simulaciones
+
+En **Animaciones y Simulaciones**, filtra por macro-sistema y elige una experiencia debajo de la captura del modelo. Desde una lámina abierta, pulsa **Simular**. El selector superior del reproductor ofrece primero las opciones de esa lámina y después el catálogo completo. Hay 92 combinaciones de lámina y simulación.
+
+- Arrastra la línea de tiempo entre 0 y 100 % o elige una fase para detener la escena en ese punto. Las marcas indican los cambios de fase. Puedes girar el modelo en pausa.
+- Pulsa **Reproducir** para continuar. Elige 0.25×, 0.5×, 1×, 1.5× o 2×. **Reiniciar** vuelve al inicio conservando la pausa o reproducción. Sin **Bucle**, el ciclo termina en el 100 %.
+- **Foco** destaca las estructuras de la fase. **Flujo** alterna los trazadores. El carmesí identifica sangre oxigenada y el azul sangre pobre en oxígeno. El aire es turquesa, los impulsos son dorados, el bolo es naranja, la bilis es verde, la orina es ámbar, la linfa es verde menta y las vesículas son violetas.
+- El botón de trazado abre las **Curvas**, plegadas inicialmente por debajo de 768 px. En el corazón, compara el ECG con las presiones aórtica y ventricular izquierda a 72, 130 o 48 lpm. En pulmones y diafragma, compara cambio de volumen y flujo durante la ventilación tranquila y la inspiración forzada.
+
+Las curvas, duraciones y deformaciones son esquemas docentes. La frecuencia cardíaca indicada corresponde a la reproducción a 1×. Procesos como la conducción nerviosa y el ritmo circadiano se muestran a escala temporal adaptada. Las rutas interpolan referencias anatómicas y, cuando solo hay una malla, pueden representar un vector local. Se ven a través del tejido para poder seguirlas. Los trazados de actividad relativa carecen de unidades clínicas. Estas visualizaciones no representan mediciones de pacientes ni sirven para diagnóstico.
+
+### Organización del motor
+
+| Archivo en `src/engine/` | Función |
+| --- | --- |
+| `simulations.ts` | Catálogo por `SystemId`, duración, fases normalizadas, narración y objetivos por rol o malla. |
+| `playback.ts` | Reloj compartido por el visor y el reproductor. Solo el panel se suscribe a React para actualizar la fase. |
+| `animationEngine.ts` | Evalúa las poses desde la transformación original y conserva los 22 modos base, `animRole` y `animOrder`. |
+| `flowParticles.ts` | Interpola centros en coordenadas globales con `CatmullRomCurve3`. Todas las rutas de una escena comparten un `InstancedMesh`. |
+| `telemetry.ts` | Genera las señales que dibuja el panel SVG de `Timeline.tsx` con el mismo tiempo normalizado que el modelo. |
+| `model.ts` | Comparte la resolución de mallas, la normalización, la iluminación direccional y el tratamiento de capas de contexto. |
+
+El visor, Three.js y la telemetría se cargan al entrar en la vista correspondiente. Durante una simulación en pausa, el lienzo se actualiza bajo demanda. El visor libera geometrías, materiales e instancias al cambiar de modelo o desmontarse.
+
+## Miniaturas de los modelos
+
+Las 42 imágenes de `public/thumbnails/<systemId>.webp` están versionadas y se copian a `dist/thumbnails/` durante la compilación. Express las sirve con caché inmutable de 30 días. Si cambias una captura en producción, actualiza su URL para invalidar copias antiguas.
+
+Para regenerarlas, instala Chromium y ejecuta `bun run thumbnails` tras `bun install`. Los scripts usan `/usr/bin/chromium` por defecto. Puedes indicar otra ruta con `CHROMIUM_PATH`. Playwright Core es una dependencia de desarrollo.
+
+El generador inicia Vite en localhost y usa Three.js y MeshoptDecoder para leer los GLB originales. Aplica `baseColorHex`, el primer preset de cámara y la luz de Atelier Marfil. Si la silueta toca un borde, aleja la cámara en la misma dirección. Reduce el render de 1280×960 a 480×360 y exporta WebP. Algunas capas de contexto son translúcidas y la vista mamaria aísla los lóbulos y conductos. Las capturas conservan las licencias y atribuciones de los modelos de origen.
 
 ## Desarrollo local
 
@@ -37,6 +69,18 @@ bun run dev
 bun run typecheck
 bun run build
 ```
+
+## Verificación
+
+`bun run check:engine` abre los GLB y comprueba los protagonistas de cada fase, los valores de las curvas, el reloj y las posiciones de las partículas al retroceder. Para probar el servidor compilado, ejecuta en una terminal
+
+```bash
+bun run build
+node --check server.js
+PORT=3210 bun run start
+```
+
+En otra terminal ejecuta `bun run check:browser`. El script prueba Chromium en 360×800 y 1280×800. Usa `ATLAS_URL` para cambiar el origen y `CAPTURES` para guardar capturas en un directorio externo al repositorio.
 
 ## Licencias
 

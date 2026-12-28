@@ -273,3 +273,30 @@ input[type='range'].studio-slider::-moz-range-thumb {
   background: #f5efe6;
   border-color: rgba(255, 244, 228, 0.35);
 }
+
+.simulation button {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  min-width: 32px;
+  min-height: 32px;
+  padding-inline: 7px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.simulation button:is([aria-pressed=true], [aria-expanded=true]) {
+  color: var(--accent-emerald);
+  background: var(--accent-emerald-soft);
+}
+.simulation select {
+  cursor: pointer;
+  min-height: 28px;
+  font-size: 12px;
+  background: transparent;
+}
+.simulation :is(option, optgroup) {
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+}

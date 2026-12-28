@@ -663,6 +663,7 @@ const { structureById, structureByMeshId } = buildSystemIndexes(BRAIN_STRUCTURES
 
 export const BRAIN_SYSTEM: SystemDefinition = {
   id: 'encefalo',
+  macroSystemId: 'nervioso',
   name: 'Encéfalo y Ventrículos',
   shortName: 'Encéfalo',
   tagline: 'Neuroanatomía cortical y LCR',

@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import {
   Search,
   BookOpen,
@@ -14,21 +14,27 @@ import {
   ExternalLink,
   CheckCircle2,
   Maximize2,
+  LayoutGrid,
+  MoreHorizontal,
   X,
 } from 'lucide-react';
 import {
+  MACRO_SYSTEM_LIST,
   SYSTEM_LIST,
+  SYSTEM_REGISTRY,
   TOTAL_STRUCTURE_COUNT,
+  getMacroSystemFor,
   searchAllStructures,
   type SystemDefinition,
   type SystemId,
 } from '../data/systems';
-import { searchStructures } from '../data/anatomyTypes';
+import { normalizeText, searchStructures } from '../data/anatomyTypes';
 import { useProgress } from '../context/ProgressContext';
 
 interface HeaderProps {
   activeSystem: SystemDefinition;
   onChangeSystem: (systemId: SystemId) => void;
+  onOpenHome: () => void;
   mode: 'study' | 'quiz';
   onModeChange: (mode: 'study' | 'quiz') => void;
   darkTheme: boolean;
@@ -56,6 +62,7 @@ const EvaMonogram: React.FC = () => (
 export const Header: React.FC<HeaderProps> = ({
   activeSystem,
   onChangeSystem,
+  onOpenHome,
   mode,
   onModeChange,
   darkTheme,
@@ -72,7 +79,9 @@ export const Header: React.FC<HeaderProps> = ({
 }) => {
   const { user, authLoading, authNotice, clearAuthNotice, signIn, logout, masteredCount } = useProgress();
   const [sysOpen, setSysOpen] = useState(false);
+  const [sysFilter, setSysFilter] = useState('');
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [searchScopeAll, setSearchScopeAll] = useState(true);
   const [searchFocused, setSearchFocused] = useState(false);
@@ -80,6 +89,7 @@ export const Header: React.FC<HeaderProps> = ({
 
   const sysRef = useRef<HTMLDivElement>(null);
   const userRef = useRef<HTMLDivElement>(null);
+  const moreRef = useRef<HTMLDivElement>(null);
   const searchWrapRef = useRef<HTMLDivElement>(null);
   const mobileInputRef = useRef<HTMLInputElement>(null);
 
@@ -87,6 +97,7 @@ export const Header: React.FC<HeaderProps> = ({
     const handleClickOutside = (e: MouseEvent) => {
       if (sysRef.current && !sysRef.current.contains(e.target as Node)) setSysOpen(false);
       if (userRef.current && !userRef.current.contains(e.target as Node)) setUserMenuOpen(false);
+      if (moreRef.current && !moreRef.current.contains(e.target as Node)) setMobileMoreOpen(false);
       if (searchWrapRef.current && !searchWrapRef.current.contains(e.target as Node)) setSearchFocused(false);
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -99,31 +110,57 @@ export const Header: React.FC<HeaderProps> = ({
     }
   }, [mobileSearchOpen]);
 
+  useEffect(() => {
+    if (!sysOpen) setSysFilter('');
+  }, [sysOpen]);
+
+  const activeMacro = getMacroSystemFor(activeSystem.id);
+  const siblingSystems = useMemo(
+    () => activeMacro.systemIds.map((id) => SYSTEM_REGISTRY[id]),
+    [activeMacro]
+  );
+
+  const filteredMacros = useMemo(() => {
+    const q = normalizeText(sysFilter);
+    return MACRO_SYSTEM_LIST.map((macro) => {
+      const items = macro.systemIds
+        .map((id) => SYSTEM_REGISTRY[id])
+        .filter((s) => {
+          if (!q) return true;
+          const hay = normalizeText(`${macro.name} ${s.name} ${s.shortName} ${s.tagline}`);
+          return hay.includes(q);
+        });
+      return { macro, items };
+    }).filter((g) => g.items.length > 0);
+  }, [sysFilter]);
+
   const results =
     query.trim().length > 0
       ? searchScopeAll
-        ? searchAllStructures(query, 12)
-        : searchStructures(query, activeSystem.structures).slice(0, 12)
+        ? searchAllStructures(query, 14)
+        : searchStructures(query, activeSystem.structures).slice(0, 14)
       : [];
 
   return (
     <>
       <header
-        className={`transition-spring pt-safe absolute left-2.5 right-2.5 top-2.5 z-30 flex min-h-[52px] items-center justify-between gap-1.5 rounded-[20px] px-2 sm:left-3.5 sm:right-3.5 sm:top-3 sm:gap-2 sm:px-3 cupertino-glass ${
+        className={`transition-spring top-safe cupertino-glass absolute left-2 right-2 z-30 flex h-[50px] items-center justify-between gap-1.5 rounded-[18px] px-2 sm:left-3.5 sm:right-3.5 sm:h-[54px] sm:gap-2 sm:rounded-[20px] sm:px-3 ${
           immersiveMode ? 'pointer-events-none -translate-y-28 opacity-0' : 'translate-y-0 opacity-100'
         }`}
       >
-        {/* Left: drawers + brand + universal System Switcher */}
-        <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+        {/* Left: Home + Index toggle + Brand (md+) + Flex-constrained System Switcher */}
+        <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden md:flex-none">
           <button
             type="button"
-            onClick={onToggleLeftDrawer}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] transition hover:text-[var(--text-primary)] lg:hidden"
-            aria-label="Abrir índice anatómico"
+            onClick={onOpenHome}
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] transition hover:border-[var(--accent)]/40 hover:text-[var(--accent)]"
+            title="Menú principal (10 sistemas)"
+            aria-label="Volver al menú principal"
           >
-            <PanelLeft className="h-4 w-4" />
+            <LayoutGrid className="h-4 w-4" />
           </button>
 
+          {/* Desktop left panel toggle */}
           <button
             type="button"
             onClick={onToggleLeftPanel}
@@ -138,87 +175,159 @@ export const Header: React.FC<HeaderProps> = ({
             <PanelLeft className="h-3.5 w-3.5" />
           </button>
 
-          <div className="hidden items-center gap-2 sm:flex">
+          {/* Brand on sm+ */}
+          <button
+            type="button"
+            onClick={onOpenHome}
+            className="hidden shrink-0 items-center gap-2 text-left md:flex"
+            title="Ir al menú principal"
+          >
             <EvaMonogram />
-            <div className="hidden leading-none md:block">
-              <div className="flex items-center gap-1.5">
-                <span className="font-display text-[20px] tracking-tight text-[var(--text-primary)]">
-                  EVA Atlas
-                </span>
-              </div>
+            <div className="hidden leading-none xl:block">
+              <span className="font-display text-[20px] tracking-tight text-[var(--text-primary)]">
+                EVA Atlas
+              </span>
               <p className="mt-0.5 text-[9.5px] tracking-wide text-[var(--text-muted)]">
-                Para Eva · {TOTAL_STRUCTURE_COUNT} piezas
+                24 láminas · {TOTAL_STRUCTURE_COUNT}
               </p>
             </div>
-          </div>
+          </button>
 
-          {/* Universal System Switcher (visible on ALL screen sizes!) */}
-          <div ref={sysRef} className="relative min-w-0">
+          {/* Universal Grouped System Switcher (flex-1 min-w-0 prevents ANY overlap on 320-360px phones!) */}
+          <div ref={sysRef} className="relative min-w-0 flex-1 md:flex-none">
             <button
               type="button"
               onClick={() => setSysOpen((v) => !v)}
-              className="flex h-9 min-w-0 items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-[11px] font-semibold text-[var(--text-primary)] shadow-sm transition hover:border-[var(--accent)]/40 sm:px-3"
+              className="flex h-8 w-full max-w-full items-center gap-1.5 overflow-hidden rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-[11.5px] font-semibold text-[var(--text-primary)] shadow-sm transition hover:border-[var(--accent)]/40 md:w-auto sm:px-3"
               aria-label="Cambiar sistema anatómico"
             >
               <span
                 className="h-2 w-2 shrink-0 rounded-full"
                 style={{ backgroundColor: activeSystem.accentHex }}
               />
-              <span className="truncate max-w-[92px] sm:max-w-[130px]">{activeSystem.shortName}</span>
-              <span className="font-mono-code hidden text-[10px] font-normal text-[var(--text-muted)] sm:inline">
+              <span className="min-w-0 flex-1 truncate text-left md:flex-none md:max-w-[126px]">
+                {activeSystem.shortName}
+              </span>
+              <span className="font-mono-code hidden shrink-0 text-[10px] font-normal text-[var(--text-muted)] md:inline">
                 {activeSystem.structures.length}
               </span>
               <ChevronDown className="h-3 w-3 shrink-0 text-[var(--text-muted)]" />
             </button>
 
             {sysOpen && (
-              <div className="animate-glass-pop cupertino-glass-strong fixed left-3 right-3 top-[68px] z-50 rounded-[22px] p-2 sm:absolute sm:left-0 sm:right-auto sm:top-12 sm:w-80">
-                <p className="px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--text-muted)]">
-                  6 Sistemas Interactivos · {TOTAL_STRUCTURE_COUNT} estructuras
-                </p>
-                <div className="custom-scroll max-h-[65dvh] space-y-1 overflow-y-auto">
-                  {SYSTEM_LIST.map((sys) => {
-                    const active = sys.id === activeSystem.id;
-                    return (
-                      <button
-                        key={sys.id}
-                        type="button"
-                        onClick={() => {
-                          onChangeSystem(sys.id);
-                          setSysOpen(false);
-                        }}
-                        className={`flex w-full items-start justify-between gap-2 rounded-[14px] px-3 py-2.5 text-left transition ${
-                          active
-                            ? 'border border-[var(--accent)]/30 bg-[var(--accent-soft)]'
-                            : 'border border-transparent hover:bg-[var(--bg-subtle)]'
-                        }`}
-                      >
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2 text-xs font-semibold text-[var(--text-primary)]">
-                            <span
-                              className="h-2 w-2 shrink-0 rounded-full"
-                              style={{ backgroundColor: sys.accentHex }}
-                            />
-                            <span className="truncate">{sys.name}</span>
-                            {active && <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />}
-                          </div>
-                          <p className="mt-0.5 text-[11px] leading-snug text-[var(--text-secondary)]">
-                            {sys.tagline}
-                          </p>
-                        </div>
-                        <span className="font-mono-code shrink-0 rounded-full bg-[var(--bg-subtle)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]">
-                          {sys.structures.length}
-                        </span>
-                      </button>
-                    );
-                  })}
+              <div className="animate-glass-pop cupertino-glass-strong fixed left-2.5 right-2.5 top-[66px] z-50 flex max-h-[76dvh] flex-col overflow-hidden rounded-[22px] p-2.5 md:absolute md:left-0 md:right-auto md:top-11 md:w-[340px]">
+                <div className="flex items-center justify-between gap-2 px-1 pb-2">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--text-muted)]">
+                    10 Sistemas · {SYSTEM_LIST.length} láminas 3D
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSysOpen(false);
+                      onOpenHome();
+                    }}
+                    className="flex items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-[10px] font-semibold text-[var(--accent)]"
+                  >
+                    <LayoutGrid className="h-3 w-3" />
+                    <span>Menú</span>
+                  </button>
+                </div>
+
+                {/* Sibling quick pills inside the active macro-system */}
+                {siblingSystems.length > 1 && !sysFilter && (
+                  <div className="mb-2 rounded-[14px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-2">
+                    <p className="mb-1.5 px-1 text-[9.5px] font-bold uppercase tracking-[0.12em] text-[var(--text-muted)]">
+                      En {activeMacro.shortName}
+                    </p>
+                    <div className="flex flex-wrap gap-1">
+                      {siblingSystems.map((sib) => {
+                        const isCur = sib.id === activeSystem.id;
+                        return (
+                          <button
+                            key={sib.id}
+                            type="button"
+                            onClick={() => {
+                              onChangeSystem(sib.id);
+                              setSysOpen(false);
+                            }}
+                            className={`rounded-full px-2.5 py-1 text-[10.5px] font-semibold transition ${
+                              isCur
+                                ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
+                                : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                            }`}
+                          >
+                            {sib.shortName}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                <div className="relative mb-2">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
+                  <input
+                    type="text"
+                    value={sysFilter}
+                    onChange={(e) => setSysFilter(e.target.value)}
+                    placeholder="Filtrar sistema o parte…"
+                    className="h-8 w-full rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] pl-8 pr-3 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]/50 focus:outline-none"
+                  />
+                </div>
+
+                <div className="custom-scroll flex-1 space-y-2.5 overflow-y-auto pr-0.5">
+                  {filteredMacros.map(({ macro, items }) => (
+                    <div key={macro.id}>
+                      <div className="mb-1 flex items-center gap-1.5 px-2 text-[9.5px] font-bold uppercase tracking-[0.14em] text-[var(--text-muted)]">
+                        <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: macro.accentHex }} />
+                        <span>{macro.name}</span>
+                      </div>
+                      <div className="space-y-0.5">
+                        {items.map((sys) => {
+                          const active = sys.id === activeSystem.id;
+                          return (
+                            <button
+                              key={sys.id}
+                              type="button"
+                              onClick={() => {
+                                onChangeSystem(sys.id);
+                                setSysOpen(false);
+                              }}
+                              className={`flex w-full items-center justify-between gap-2 rounded-[12px] px-2.5 py-2 text-left transition ${
+                                active
+                                  ? 'border border-[var(--accent)]/30 bg-[var(--accent-soft)]'
+                                  : 'border border-transparent hover:bg-[var(--bg-subtle)]'
+                              }`}
+                            >
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]">
+                                  <span
+                                    className="h-2 w-2 shrink-0 rounded-full"
+                                    style={{ backgroundColor: sys.accentHex }}
+                                  />
+                                  <span className="truncate">{sys.shortName}</span>
+                                  {active && <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />}
+                                </div>
+                                <p className="mt-0.5 truncate text-[10.5px] text-[var(--text-secondary)]">
+                                  {sys.tagline}
+                                </p>
+                              </div>
+                              <span className="font-mono-code shrink-0 rounded-full bg-[var(--bg-subtle)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]">
+                                {sys.structures.length}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
             )}
           </div>
         </div>
 
-        {/* Center: Inline search bar on tablet/laptop/desktop */}
+        {/* Center: Inline search bar on md+ */}
         <div ref={searchWrapRef} className="relative hidden max-w-sm flex-1 md:block lg:max-w-md">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
           <input
@@ -229,7 +338,7 @@ export const Header: React.FC<HeaderProps> = ({
             onChange={(e) => setQuery(e.target.value)}
             placeholder={
               searchScopeAll
-                ? 'Buscar en los 6 sistemas… (/)'
+                ? `Buscar en ${TOTAL_STRUCTURE_COUNT} estructuras… (/)`
                 : `Buscar en ${activeSystem.shortName}… (/)`
             }
             className="h-9 w-full rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] pl-9 pr-14 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition focus:border-[var(--accent)]/60 focus:bg-[var(--bg-elevated)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-soft)]"
@@ -238,7 +347,7 @@ export const Header: React.FC<HeaderProps> = ({
             type="button"
             onClick={() => setSearchScopeAll((v) => !v)}
             className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 py-0.5 text-[9.5px] font-semibold text-[var(--text-secondary)] hover:text-[var(--accent)]"
-            title="Cambiar entre buscar en todo el atlas o solo en el sistema actual"
+            title="Alternar entre buscar en todo el atlas o solo en el sistema actual"
           >
             {searchScopeAll ? 'Todo' : activeSystem.shortName.slice(0, 5)}
           </button>
@@ -272,11 +381,11 @@ export const Header: React.FC<HeaderProps> = ({
                     <span
                       className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium"
                       style={{
-                        backgroundColor: `${item.regionColor}1f`,
-                        color: item.regionColor,
+                        backgroundColor: `${SYSTEM_REGISTRY[item.systemId].accentHex}1f`,
+                        color: SYSTEM_REGISTRY[item.systemId].accentHex,
                       }}
                     >
-                      {SYSTEM_LIST.find((s) => s.id === item.systemId)?.shortName}
+                      {SYSTEM_REGISTRY[item.systemId].shortName}
                     </span>
                   </button>
                 ))
@@ -285,19 +394,130 @@ export const Header: React.FC<HeaderProps> = ({
           )}
         </div>
 
-        {/* Right: actions */}
-        <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
-          {/* Mobile Search trigger */}
+        {/* Right: compact mobile actions (< md) — ZERO OVERLAP! */}
+        <div className="flex shrink-0 items-center gap-1 md:hidden">
           <button
             type="button"
             onClick={() => setMobileSearchOpen(true)}
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] md:hidden"
+            className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]"
             aria-label="Buscar estructura"
           >
             <Search className="h-4 w-4" />
           </button>
 
-          {/* Segmented Study | Quiz */}
+          <button
+            type="button"
+            onClick={onToggleLeftDrawer}
+            className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]"
+            aria-label="Abrir índice anatómico"
+          >
+            <PanelLeft className="h-4 w-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onModeChange(mode === 'quiz' ? 'study' : 'quiz')}
+            className={`flex h-8 w-8 items-center justify-center rounded-full border transition ${
+              mode === 'quiz'
+                ? 'border-[var(--accent)]/40 bg-[var(--accent)] text-[var(--accent-ink)]'
+                : 'border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]'
+            }`}
+            aria-label={mode === 'quiz' ? 'Volver a estudio' : 'Abrir quiz'}
+          >
+            {mode === 'quiz' ? <BookOpen className="h-4 w-4" /> : <GraduationCap className="h-4 w-4" />}
+          </button>
+
+          <div ref={moreRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setMobileMoreOpen((v) => !v)}
+              className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)]"
+              aria-label="Más opciones"
+            >
+              {user && user.photoURL ? (
+                <img src={user.photoURL} alt="" className="h-6 w-6 rounded-full object-cover" />
+              ) : (
+                <MoreHorizontal className="h-4 w-4" />
+              )}
+            </button>
+
+            {mobileMoreOpen && (
+              <div className="animate-glass-pop cupertino-glass-strong fixed right-2.5 top-[66px] z-50 w-60 rounded-[20px] p-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMoreOpen(false);
+                    onOpenHome();
+                  }}
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+                >
+                  <LayoutGrid className="h-4 w-4 text-[var(--accent)]" />
+                  <span>Menú principal (10 sistemas)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onToggleTheme();
+                    setMobileMoreOpen(false);
+                  }}
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+                >
+                  {darkTheme ? <Sun className="h-4 w-4 text-[var(--accent-gold)]" /> : <Moon className="h-4 w-4 text-[var(--text-secondary)]" />}
+                  <span>Tema {darkTheme ? 'Marfil (claro)' : 'Carbón (oscuro)'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMoreOpen(false);
+                    onOpenAbout();
+                  }}
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+                >
+                  <Info className="h-4 w-4 text-[var(--text-secondary)]" />
+                  <span>Créditos y licencias</span>
+                </button>
+                <div className="my-1 border-t border-[var(--border-subtle)]" />
+                {user ? (
+                  <>
+                    <div className="px-3 py-1.5">
+                      <p className="truncate text-xs font-semibold text-[var(--text-primary)]">{user.displayName || user.email}</p>
+                      <p className="text-[10.5px] font-medium text-[var(--accent-emerald)]">
+                        {masteredCount}/{TOTAL_STRUCTURE_COUNT} dominadas
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMoreOpen(false);
+                        void logout();
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-[var(--accent-rose)] hover:bg-[var(--accent-rose-soft)]"
+                    >
+                      <LogOut className="h-4 w-4" />
+                      <span>Cerrar sesión</span>
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={authLoading}
+                    onClick={() => {
+                      setMobileMoreOpen(false);
+                      void signIn();
+                    }}
+                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-3 py-2.5 text-xs font-semibold text-[var(--accent-ink)]"
+                  >
+                    <LogIn className="h-4 w-4" />
+                    <span>{authLoading ? 'Conectando…' : 'Guardar progreso (Google)'}</span>
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Right: full desktop actions (md+) */}
+        <div className="hidden shrink-0 items-center gap-1.5 md:flex">
           <div className="flex rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-0.5">
             <button
               type="button"
@@ -310,7 +530,7 @@ export const Header: React.FC<HeaderProps> = ({
               aria-label="Modo Estudio"
             >
               <BookOpen className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Estudio</span>
+              <span>Estudio</span>
             </button>
             <button
               type="button"
@@ -323,14 +543,23 @@ export const Header: React.FC<HeaderProps> = ({
               aria-label="Modo Quiz"
             >
               <GraduationCap className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Quiz</span>
+              <span>Quiz</span>
             </button>
           </div>
 
           <button
             type="button"
+            onClick={onToggleLeftDrawer}
+            className="flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] lg:hidden"
+            aria-label="Abrir índice anatómico"
+          >
+            <PanelLeft className="h-3.5 w-3.5" />
+          </button>
+
+          <button
+            type="button"
             onClick={onToggleImmersive}
-            className="hidden h-8 w-8 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] transition hover:border-[var(--accent)]/40 hover:text-[var(--accent)] sm:flex"
+            className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] transition hover:border-[var(--accent)]/40 hover:text-[var(--accent)]"
             title="Modo inmersivo (I)"
             aria-label="Activar modo inmersivo"
           >
@@ -340,7 +569,7 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={onToggleTheme}
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] transition hover:text-[var(--text-primary)] sm:h-8 sm:w-8"
+            className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] transition hover:text-[var(--text-primary)]"
             title={darkTheme ? 'Atelier Marfil' : 'Atelier Carbón'}
             aria-label="Cambiar tema claro u oscuro"
           >
@@ -350,20 +579,19 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={onOpenAbout}
-            className="hidden h-8 w-8 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] transition hover:text-[var(--text-primary)] sm:flex"
+            className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] transition hover:text-[var(--text-primary)]"
             title="Acerca de EVA Atlas"
             aria-label="Acerca de y créditos"
           >
             <Info className="h-3.5 w-3.5" />
           </button>
 
-          {/* Auth */}
           <div ref={userRef} className="relative">
             {user ? (
               <button
                 type="button"
                 onClick={() => setUserMenuOpen((v) => !v)}
-                className="flex h-9 items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] pl-1.5 pr-2 text-xs font-medium shadow-sm sm:h-8 sm:pr-2.5"
+                className="flex h-8 items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] pl-1.5 pr-2.5 text-xs font-medium shadow-sm"
               >
                 {user.photoURL ? (
                   <img src={user.photoURL} alt="" className="h-5 w-5 rounded-full object-cover" />
@@ -381,7 +609,7 @@ export const Header: React.FC<HeaderProps> = ({
                 type="button"
                 disabled={authLoading}
                 onClick={() => void signIn()}
-                className="flex h-9 items-center gap-1.5 rounded-full bg-[var(--accent)] px-2.5 text-[11px] font-semibold text-[var(--accent-ink)] shadow-sm transition hover:brightness-110 disabled:opacity-60 sm:h-8 sm:px-3"
+                className="flex h-8 items-center gap-1.5 rounded-full bg-[var(--accent)] px-3 text-[11px] font-semibold text-[var(--accent-ink)] shadow-sm transition hover:brightness-110 disabled:opacity-60"
                 aria-label="Iniciar sesión para guardar progreso"
               >
                 <LogIn className="h-3.5 w-3.5" />
@@ -418,16 +646,16 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={onToggleRightDrawer}
-            className="hidden h-9 w-9 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] md:flex lg:hidden"
+            className="flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] lg:hidden"
             aria-label="Abrir lámina anatómica"
           >
-            <PanelRight className="h-4 w-4" />
+            <PanelRight className="h-3.5 w-3.5" />
           </button>
         </div>
 
         {/* Auth Notice */}
         {authNotice && (
-          <div className="animate-glass-pop cupertino-glass-strong absolute right-0 top-16 z-50 w-80 max-w-[calc(100vw-24px)] rounded-[20px] border-[var(--accent-gold)]/40 p-3.5">
+          <div className="animate-glass-pop cupertino-glass-strong absolute right-0 top-14 z-50 w-80 max-w-[calc(100vw-20px)] rounded-[20px] border-[var(--accent-gold)]/40 p-3.5">
             <div className="flex items-start justify-between gap-2">
               <p className="text-xs leading-relaxed text-[var(--text-secondary)]">{authNotice.message}</p>
               <button type="button" onClick={clearAuthNotice} className="rounded-full p-0.5 text-[var(--text-muted)]" aria-label="Cerrar aviso">
@@ -480,7 +708,7 @@ export const Header: React.FC<HeaderProps> = ({
                   searchScopeAll ? 'bg-[var(--accent)] text-[var(--accent-ink)]' : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]'
                 }`}
               >
-                Todo el Atlas (6 sistemas)
+                Todo el Atlas (24 láminas)
               </button>
               <button
                 type="button"
@@ -495,7 +723,7 @@ export const Header: React.FC<HeaderProps> = ({
             <div className="custom-scroll flex-1 overflow-y-auto p-2">
               {query.trim().length === 0 ? (
                 <p className="px-3 py-6 text-center text-xs text-[var(--text-muted)]">
-                  Escribe por ejemplo «fémur», «deltoides», «coronaria», «hipocampo» o «tráquea».
+                  Escribe por ejemplo «fémur», «cóclea», «Wirsung», «coronaria», «hipocampo» o «tráquea».
                 </p>
               ) : results.length === 0 ? (
                 <p className="px-3 py-6 text-center text-xs text-[var(--text-muted)]">
@@ -520,9 +748,12 @@ export const Header: React.FC<HeaderProps> = ({
                     </div>
                     <span
                       className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold"
-                      style={{ backgroundColor: `${item.regionColor}1f`, color: item.regionColor }}
+                      style={{
+                        backgroundColor: `${SYSTEM_REGISTRY[item.systemId].accentHex}1f`,
+                        color: SYSTEM_REGISTRY[item.systemId].accentHex,
+                      }}
                     >
-                      {SYSTEM_LIST.find((s) => s.id === item.systemId)?.shortName}
+                      {SYSTEM_REGISTRY[item.systemId].shortName}
                     </span>
                   </button>
                 ))

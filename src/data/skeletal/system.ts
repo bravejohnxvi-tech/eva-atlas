@@ -61,6 +61,7 @@ const { structureById, structureByMeshId } = buildSystemIndexes(structures);
 
 export const SKELETAL_SYSTEM: SystemDefinition = {
   id: 'esqueletico',
+  macroSystemId: 'locomotor',
   name: 'Sistema Esquelético',
   shortName: 'Esqueleto',
   tagline: 'Osteología completa de 1.º y 2.º año',

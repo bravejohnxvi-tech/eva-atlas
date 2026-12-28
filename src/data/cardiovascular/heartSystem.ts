@@ -405,6 +405,7 @@ const { structureById, structureByMeshId } = buildSystemIndexes(HEART_STRUCTURES
 
 export const HEART_SYSTEM: SystemDefinition = {
   id: 'corazon',
+  macroSystemId: 'cardiovascular',
   name: 'Corazón y Grandes Vasos',
   shortName: 'Corazón',
   tagline: 'Anatomía cardíaca y ciclo animado',

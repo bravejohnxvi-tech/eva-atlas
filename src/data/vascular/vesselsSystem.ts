@@ -764,6 +764,16 @@ const VESSEL_STRUCTURES: AnatomyStructure[] = SPECS.map((v) => {
     clinicalPearl: v.pearl,
     baseColorHex: v.kind === 'arteria' ? ART_HEX : v.kind === 'portal' ? PORTAL_HEX : VEIN_HEX,
     roughness: 0.38,
+    animRole: v.kind === 'arteria' ? 'artery' : 'vein',
+    animOrder:
+      v.id === 'ascending-aorta' ? 0
+      : v.id === 'aortic-arch' ? 1
+      : v.id === 'brachiocephalic-trunk' || v.id === 'thoracic-aorta' ? 2
+      : v.regionKey === 'torax' ? 2
+      : v.regionKey === 'cabeza-cuello' ? 3
+      : v.regionKey === 'abdomen' ? 4
+      : v.regionKey === 'miembro-superior' ? 5
+      : 6,
   };
 });
 
@@ -771,6 +781,7 @@ const { structureById, structureByMeshId } = buildSystemIndexes(VESSEL_STRUCTURE
 
 export const VESSELS_SYSTEM: SystemDefinition = {
   id: 'vascular',
+  macroSystemId: 'cardiovascular',
   name: 'Sistema Vascular',
   shortName: 'Vasos',
   tagline: 'Grandes arterias, venas y porta',
@@ -781,6 +792,12 @@ export const VESSELS_SYSTEM: SystemDefinition = {
   canonicalSize: 4.1,
   useNativeTransform: false,
   defaultPresetId: 'anterior',
+  animation: {
+    id: 'pulse-wave',
+    label: 'Onda de pulso',
+    activeLabel: '120/80 mmHg · Onda arterial',
+    tooltip: 'Propagación sistólica distal por arterias y retorno venoso',
+  },
   structures: VESSEL_STRUCTURES,
   structureById,
   structureByMeshId,

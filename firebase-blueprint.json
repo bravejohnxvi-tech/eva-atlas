@@ -2,7 +2,7 @@
   "entities": {
     "BoneProgress": {
       "title": "Progreso de estudio por estructura",
-      "description": "Estado de aprendizaje y favorito de un usuario autenticado para una estructura anatómica en cualquiera de los 6 sistemas.",
+      "description": "Estado de aprendizaje y favorito de un usuario autenticado para una estructura anatómica en cualquiera de los 10 sistemas (24 láminas 3D).",
       "type": "object",
       "properties": {
         "ownerId": {
@@ -29,7 +29,14 @@
             "corazon",
             "vascular",
             "encefalo",
-            "respiratorio"
+            "respiratorio",
+            "medula",
+            "digestivo",
+            "urinario",
+            "endocrino",
+            "linfatico",
+            "sentidos",
+            "reproductor"
           ]
         },
         "status": {

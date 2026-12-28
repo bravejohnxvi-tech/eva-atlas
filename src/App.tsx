@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Minimize2, PanelLeft } from 'lucide-react';
+import { Minimize2, PanelLeft, X } from 'lucide-react';
 import { SYSTEM_REGISTRY, type SystemId } from './data/systems';
 import type { SystemCameraPreset } from './data/anatomyTypes';
 import type { DisplayMode } from './data/skeletal/types';
 import { ProgressProvider } from './context/ProgressContext';
+import { HomeMenu } from './components/HomeMenu';
 import { Header } from './components/Header';
 import { AnatomyTreeSidebar } from './components/AnatomyTreeSidebar';
 import { BoneInspector } from './components/BoneInspector';
@@ -12,8 +13,11 @@ import { Viewport3D, type CutPlaneState, type HoverPayload } from './components/
 import { ViewportToolbar } from './components/ViewportToolbar';
 import { AboutModal } from './components/AboutModal';
 
+const SPEEDS = [0.5, 1, 1.5] as const;
+
 const AtlasShell: React.FC = () => {
   const [darkTheme, setDarkTheme] = useState(false); // Atelier Marfil default
+  const [view, setView] = useState<'home' | 'viewer'>('home');
   const [activeSystemId, setActiveSystemId] = useState<SystemId>('esqueletico');
   const activeSystem = SYSTEM_REGISTRY[activeSystemId];
 
@@ -26,6 +30,8 @@ const AtlasShell: React.FC = () => {
   const [explodeAmount, setExplodeAmount] = useState(0);
   const [cutPlane, setCutPlane] = useState<CutPlaneState>({ axis: 'none', position: 0, flipped: false });
   const [animationActive, setAnimationActive] = useState(false);
+  const [animationSpeedIdx, setAnimationSpeedIdx] = useState(1); // default 1x
+  const [animationPhase, setAnimationPhase] = useState<string | null>(null);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [immersiveMode, setImmersiveMode] = useState(false);
   const [leftPanelOpen, setLeftPanelOpen] = useState(true);
@@ -50,6 +56,8 @@ const AtlasShell: React.FC = () => {
   const pendingJumpRef = useRef<string | null>(null);
   const nonceRef = useRef(1);
 
+  const animationSpeed = SPEEDS[animationSpeedIdx];
+
   const nextNonce = () => {
     nonceRef.current += 1;
     return nonceRef.current;
@@ -61,9 +69,9 @@ const AtlasShell: React.FC = () => {
     if (meta) meta.setAttribute('content', darkTheme ? '#12100e' : '#f2ede4');
   }, [darkTheme]);
 
-  // If jumped from global search across systems, apply selection after system switches
+  // Apply pending selection after jumping across systems (including from HomeMenu search)
   useEffect(() => {
-    if (pendingJumpRef.current && activeSystem.structureById[pendingJumpRef.current]) {
+    if (view === 'viewer' && pendingJumpRef.current && activeSystem.structureById[pendingJumpRef.current]) {
       const target = pendingJumpRef.current;
       pendingJumpRef.current = null;
       setSelectedId(target);
@@ -73,7 +81,7 @@ const AtlasShell: React.FC = () => {
         setFocusRequest({ structureId: target, nonce: nextNonce() });
       }, 650);
     }
-  }, [activeSystem]);
+  }, [activeSystem, view]);
 
   const resetViewState = useCallback((targetSystem = activeSystem) => {
     setSelectedId(null);
@@ -83,6 +91,7 @@ const AtlasShell: React.FC = () => {
     setExplodeAmount(0);
     setCutPlane({ axis: 'none', position: 0, flipped: false });
     setAnimationActive(false);
+    setAnimationPhase(null);
     setTourIndex(null);
     setQuizHighlightId(null);
     setHoverPayload(null);
@@ -103,19 +112,38 @@ const AtlasShell: React.FC = () => {
     resetViewState(nextSys);
   }, [activeSystemId, resetViewState]);
 
+  const handleEnterSystemFromHome = useCallback((systemId: SystemId, nextMode: 'study' | 'quiz' = 'study') => {
+    setImmersiveMode(false);
+    if (systemId !== activeSystemId) {
+      const nextSys = SYSTEM_REGISTRY[systemId];
+      setActiveSystemId(systemId);
+      resetViewState(nextSys);
+    }
+    setMode(nextMode);
+    setLeftDrawerOpen(false);
+    setRightDrawerOpen(nextMode === 'quiz');
+    setSheetExpanded(false);
+    setView('viewer');
+  }, [activeSystemId, resetViewState]);
+
   const handleJumpToStructure = useCallback((systemId: SystemId, structureId: string) => {
     setMode('study');
     setImmersiveMode(false);
-    if (systemId !== activeSystemId) {
+    if (systemId !== activeSystemId || view === 'home') {
       pendingJumpRef.current = structureId;
-      handleChangeSystem(systemId);
+      if (systemId !== activeSystemId) {
+        const nextSys = SYSTEM_REGISTRY[systemId];
+        setActiveSystemId(systemId);
+        resetViewState(nextSys);
+      }
+      setView('viewer');
       return;
     }
     setSelectedId(structureId);
     setFocusRequest({ structureId, nonce: nextNonce() });
     setRightDrawerOpen(true);
     setSheetExpanded(false);
-  }, [activeSystemId, handleChangeSystem]);
+  }, [activeSystemId, view, resetViewState]);
 
   const handleSelectPreset = useCallback((preset: SystemCameraPreset) => {
     setActiveCameraGoal({ position: preset.position, target: preset.target, nonce: nextNonce() });
@@ -178,10 +206,18 @@ const AtlasShell: React.FC = () => {
     setTimeout(() => setQuizFlash(null), 900);
   }, []);
 
+  const handleCycleSpeed = useCallback(() => {
+    setAnimationSpeedIdx((i) => (i + 1) % SPEEDS.length);
+  }, []);
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
       const inInput = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+      if (view === 'home') {
+        if (e.key === 'Escape' && aboutOpen) setAboutOpen(false);
+        return;
+      }
       if ((e.key === '/' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')) && !inInput) {
         e.preventDefault();
         setImmersiveMode(false);
@@ -198,7 +234,7 @@ const AtlasShell: React.FC = () => {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [aboutOpen, immersiveMode, selectedId, activeSystem, resetViewState]);
+  }, [view, aboutOpen, immersiveMode, selectedId, activeSystem, resetViewState]);
 
   const tourHighlightIds = useMemo(() => {
     if (tourIndex === null || mode === 'quiz' || !activeSystem.guidedTour[tourIndex]) {
@@ -209,6 +245,22 @@ const AtlasShell: React.FC = () => {
 
   const hoveredItem = hoverPayload && mode !== 'quiz' ? activeSystem.structureById[hoverPayload.structureId] : null;
   const selectedItem = selectedId ? activeSystem.structureById[selectedId] : null;
+
+  if (view === 'home') {
+    return (
+      <>
+        <HomeMenu
+          activeSystem={activeSystem}
+          darkTheme={darkTheme}
+          onToggleTheme={() => setDarkTheme((d) => !d)}
+          onOpenAbout={() => setAboutOpen(true)}
+          onEnterSystem={handleEnterSystemFromHome}
+          onJumpToStructure={handleJumpToStructure}
+        />
+        <AboutModal open={aboutOpen} onClose={() => setAboutOpen(false)} />
+      </>
+    );
+  }
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
@@ -224,6 +276,7 @@ const AtlasShell: React.FC = () => {
           explodeAmount={explodeAmount}
           cutPlane={cutPlane}
           animationActive={animationActive}
+          animationSpeed={animationSpeed}
           darkTheme={darkTheme}
           suppressHover={mode === 'quiz'}
           quizHighlightId={mode === 'quiz' ? quizHighlightId : null}
@@ -233,6 +286,7 @@ const AtlasShell: React.FC = () => {
           focusRequest={focusRequest}
           onSelect={handleSelectFrom3D}
           onHover={setHoverPayload}
+          onAnimationPhase={setAnimationPhase}
         />
       </div>
 
@@ -240,6 +294,7 @@ const AtlasShell: React.FC = () => {
       <Header
         activeSystem={activeSystem}
         onChangeSystem={handleChangeSystem}
+        onOpenHome={() => setView('home')}
         mode={mode}
         onModeChange={(m) => {
           setMode(m);
@@ -293,10 +348,10 @@ const AtlasShell: React.FC = () => {
         </button>
       )}
 
-      {/* Top-center status chip */}
+      {/* Top-center status chips (selected structure + live Animation Phase HUD!) */}
       <div
-        className={`pointer-events-none fixed left-1/2 z-20 flex max-w-[calc(100vw-28px)] -translate-x-1/2 items-center gap-2 transition-all duration-300 ${
-          immersiveMode ? 'top-3.5' : 'top-[72px] sm:top-[76px]'
+        className={`pointer-events-none fixed left-1/2 z-20 flex max-w-[calc(100vw-20px)] -translate-x-1/2 flex-col items-center gap-1.5 transition-all duration-300 sm:flex-row ${
+          immersiveMode ? 'top-3.5' : 'top-[68px] sm:top-[76px]'
         }`}
       >
         {mode === 'study' && selectedItem && (
@@ -309,16 +364,38 @@ const AtlasShell: React.FC = () => {
             className="animate-glass-pop cupertino-glass pointer-events-auto flex max-w-full items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold text-[var(--text-primary)]"
           >
             <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: selectedItem.regionColor }} />
-            <span className="font-display truncate text-[17px] leading-none">{selectedItem.spanishName}</span>
+            <span className="font-display truncate text-[16px] leading-none">{selectedItem.spanishName}</span>
             <span className="font-serif-editorial hidden truncate text-[11px] italic text-[var(--text-muted)] sm:inline">
               {selectedItem.latinName}
             </span>
           </button>
         )}
         {animationActive && activeSystem.animation && (
-          <span className="animate-glass-pop cupertino-glass shrink-0 rounded-full border-[var(--accent-emerald)]/35 px-3 py-1 text-[10.5px] font-semibold text-[var(--accent-emerald)]">
-            {activeSystem.animation.activeLabel}
-          </span>
+          <div className="animate-glass-pop cupertino-glass-strong pointer-events-auto flex max-w-full items-center gap-1.5 rounded-full border-[var(--accent-emerald)]/35 py-1 pl-3 pr-1.5 text-[10.5px] font-semibold text-[var(--accent-emerald)]">
+            <span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-[var(--accent-emerald)]" />
+            <span className="truncate">{animationPhase || activeSystem.animation.activeLabel}</span>
+            {activeSystem.animation.id !== 'reveal-brain' && (
+              <button
+                type="button"
+                onClick={handleCycleSpeed}
+                className="font-mono-code shrink-0 rounded-full bg-[var(--accent-emerald-soft)] px-2 py-0.5 text-[10px] text-[var(--accent-emerald)] transition hover:brightness-95"
+                title="Cambiar velocidad de animación"
+              >
+                {animationSpeed}×
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setAnimationActive(false);
+                setAnimationPhase(null);
+              }}
+              className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+              aria-label="Detener animación"
+            >
+              <X className="h-3 w-3" />
+            </button>
+          </div>
         )}
       </div>
 
@@ -401,7 +478,9 @@ const AtlasShell: React.FC = () => {
         cutPlane={cutPlane}
         onChangeCutPlane={setCutPlane}
         animationActive={animationActive}
+        animationSpeed={animationSpeed}
         onToggleAnimation={() => setAnimationActive((v) => !v)}
+        onCycleAnimationSpeed={handleCycleSpeed}
         onSelectPreset={handleSelectPreset}
         onResetAll={() => resetViewState(activeSystem)}
         hiddenOnMobile={rightDrawerOpen}

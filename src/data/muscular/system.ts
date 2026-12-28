@@ -237,6 +237,25 @@ const MUSCLE_STRUCTURES: AnatomyStructure[] = MUSCLE_TUPLES.map((t) => {
     .slice(0, 4)
     .map((x) => `mus-${x[0]}`);
 
+  const mLow = meshId.toLowerCase();
+  let animRole: 'muscle-respiratory' | 'muscle-agonist' | 'muscle-antagonist' | undefined;
+  if (mLow.includes('diaphragm') || mLow.includes('intercostal') || mLow.includes('serratus')) {
+    animRole = 'muscle-respiratory';
+  } else if (
+    mLow.includes('biceps') || mLow.includes('brachialis') || mLow.includes('flexor') ||
+    mLow.includes('quadriceps') || mLow.includes('rectus-femoris') || mLow.includes('vastus') ||
+    mLow.includes('pectoralis') || mLow.includes('deltoid') || mLow.includes('tibialis-anterior') ||
+    mLow.includes('rectus-abdominis') || mLow.includes('sternocleidomastoid')
+  ) {
+    animRole = 'muscle-agonist';
+  } else if (
+    mLow.includes('triceps') || mLow.includes('extensor') || mLow.includes('gastrocnemius') ||
+    mLow.includes('soleus') || mLow.includes('gluteus') || mLow.includes('semitendinosus') ||
+    mLow.includes('semimembranosus') || mLow.includes('latissimus') || mLow.includes('trapezius')
+  ) {
+    animRole = 'muscle-antagonist';
+  }
+
   return {
     id: `mus-${meshId}`,
     meshId,
@@ -265,6 +284,7 @@ const MUSCLE_STRUCTURES: AnatomyStructure[] = MUSCLE_TUPLES.map((t) => {
       `Explora la relación anatómica de ${es.toLowerCase()} con el resto de ${subgroup.toLowerCase()} usando el modo «Rayos X» o «Aislar».`,
     baseColorHex: isTendon ? '#dfd5c1' : meta.color,
     roughness: isTendon ? 0.45 : 0.56,
+    animRole: isTendon ? undefined : animRole,
   };
 });
 
@@ -272,6 +292,7 @@ const { structureById, structureByMeshId } = buildSystemIndexes(MUSCLE_STRUCTURE
 
 export const MUSCULAR_SYSTEM: SystemDefinition = {
   id: 'muscular',
+  macroSystemId: 'locomotor',
   name: 'Sistema Muscular',
   shortName: 'Músculos',
   tagline: 'Miología completa del cuerpo',
@@ -282,6 +303,12 @@ export const MUSCULAR_SYSTEM: SystemDefinition = {
   canonicalSize: 4.1,
   useNativeTransform: false,
   defaultPresetId: 'anterior',
+  animation: {
+    id: 'muscle-contraction',
+    label: 'Contracción',
+    activeLabel: 'Ciclo agonista / antagonista',
+    tooltip: 'Alternancia de contracción y relajación muscular biomecánica',
+  },
   structures: MUSCLE_STRUCTURES,
   structureById,
   structureByMeshId,

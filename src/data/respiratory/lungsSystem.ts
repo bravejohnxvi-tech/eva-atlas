@@ -332,6 +332,7 @@ const { structureById, structureByMeshId } = buildSystemIndexes(LUNGS_STRUCTURES
 
 export const LUNGS_SYSTEM: SystemDefinition = {
   id: 'respiratorio',
+  macroSystemId: 'respiratorio',
   name: 'Sistema Respiratorio',
   shortName: 'Pulmones',
   tagline: 'Tráquea, bronquios y segmentación',

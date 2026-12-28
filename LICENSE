@@ -21,19 +21,29 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ---
+Third-Party Anatomical 3D Models Notice (public/models/)
 
-3D ANATOMICAL MODEL NOTICES (NOT COVERED BY MIT LICENSE)
+The application code is licensed under MIT above. Each bundled 3D anatomical
+model retains its original open license (see individual attribution/license
+files in public/models/):
 
-All GLB assets under `public/models/` are derived from BodyParts3D / Anatomography,
-© The Database Center for Life Science (DBCLS), optimized for web by OrganUI:
-
-- `skeleton.glb`, `muscles.glb`, `vessels.glb`, `lungs.glb`:
-  Creative Commons Attribution-ShareAlike 2.1 Japan (CC BY-SA 2.1 JP)
-  https://creativecommons.org/licenses/by-sa/2.1/jp/deed.en
-
-- `heart.glb`, `brain.glb`:
-  Creative Commons Attribution 4.0 International (CC BY 4.0)
+- CC BY 4.0:
+  heart.glb, brain.glb, liver.glb, kidneys.glb, lymph-node.glb, reproductive.glb
+  (BodyParts3D 4.0 / DBCLS & Human Reference Atlas / Visible Human Female)
   https://creativecommons.org/licenses/by/4.0/
 
-See the individual `*-ATTRIBUTION.md` and `lungs-LICENSE.txt` files in
-`public/models/` for full provenance, DOI, and modification notices.
+- CC BY-SA 2.1 Japan:
+  skeleton.glb, muscles.glb, vessels.glb, lungs.glb, spinal-cord.glb, larynx.glb,
+  stomach.glb, intestines.glb, pancreas.glb, bladder.glb, thyroid.glb,
+  adrenals.glb, spleen.glb, eye.glb, prostate.glb
+  (BodyParts3D / Anatomography — DBCLS, via OrganUI)
+  https://creativecommons.org/licenses/by-sa/2.1/jp/deed.en
+
+- CC BY-SA 4.0:
+  nose.glb, ear.glb
+  (BodyParts3D / Anatomography, via OrganUI)
+  https://creativecommons.org/licenses/by-sa/4.0/
+
+- CC0 1.0 (Public Domain Dedication):
+  skin.glb (OrganUI Skin original schematic geometry)
+  https://creativecommons.org/publicdomain/zero/1.0/

@@ -4,7 +4,48 @@ export type SystemId =
   | 'corazon'
   | 'vascular'
   | 'encefalo'
-  | 'respiratorio';
+  | 'medula'
+  | 'nariz'
+  | 'laringe'
+  | 'respiratorio'
+  | 'estomago'
+  | 'intestinos'
+  | 'higado'
+  | 'pancreas'
+  | 'rinones'
+  | 'vejiga'
+  | 'tiroides'
+  | 'suprarrenales'
+  | 'bazo'
+  | 'ganglio'
+  | 'ojo'
+  | 'oido'
+  | 'piel'
+  | 'utero'
+  | 'prostata';
+
+export type MacroSystemId =
+  | 'locomotor'
+  | 'cardiovascular'
+  | 'nervioso'
+  | 'respiratorio'
+  | 'digestivo'
+  | 'urinario'
+  | 'endocrino'
+  | 'linfatico'
+  | 'sentidos'
+  | 'reproductor';
+
+export interface MacroSystemDefinition {
+  id: MacroSystemId;
+  name: string;
+  shortName: string;
+  tagline: string;
+  description: string;
+  accentHex: string;
+  iconKey: MacroSystemId;
+  systemIds: SystemId[];
+}
 
 export type FirestoreRegion =
   | 'craneo'
@@ -16,7 +57,14 @@ export type FirestoreRegion =
   | 'corazon'
   | 'vascular'
   | 'encefalo'
-  | 'respiratorio';
+  | 'respiratorio'
+  | 'medula'
+  | 'digestivo'
+  | 'urinario'
+  | 'endocrino'
+  | 'linfatico'
+  | 'sentidos'
+  | 'reproductor';
 
 export const VALID_FIRESTORE_REGIONS: ReadonlySet<FirestoreRegion> = new Set([
   'craneo',
@@ -29,6 +77,13 @@ export const VALID_FIRESTORE_REGIONS: ReadonlySet<FirestoreRegion> = new Set([
   'vascular',
   'encefalo',
   'respiratorio',
+  'medula',
+  'digestivo',
+  'urinario',
+  'endocrino',
+  'linfatico',
+  'sentidos',
+  'reproductor',
 ]);
 
 export type AnimRole =
@@ -40,13 +95,55 @@ export type AnimRole =
   | 'great-vessel'
   | 'lung-lobe'
   | 'airway'
-  | 'left-cortex';
+  | 'left-cortex'
+  | 'artery'
+  | 'vein'
+  | 'muscle-agonist'
+  | 'muscle-antagonist'
+  | 'muscle-respiratory'
+  | 'cord'
+  | 'nerve-root'
+  | 'vocal-fold'
+  | 'larynx-muscle'
+  | 'sinus'
+  | 'gi-segment'
+  | 'gland'
+  | 'duct'
+  | 'kidney'
+  | 'ureter'
+  | 'bladder'
+  | 'capsule'
+  | 'lymph-node-zone'
+  | 'iris'
+  | 'lens'
+  | 'eye-muscle'
+  | 'tympanum'
+  | 'ossicle'
+  | 'cochlea'
+  | 'skin-vessel'
+  | 'skin-appendage'
+  | 'uterus-organ';
 
 export type SystemAnimationId =
   | 'breathing'
+  | 'muscle-contraction'
   | 'heartbeat'
+  | 'pulse-wave'
+  | 'reveal-brain'
+  | 'neural-impulse'
   | 'ventilation'
-  | 'reveal-brain';
+  | 'phonation'
+  | 'airflow'
+  | 'peristalsis'
+  | 'hepato-flow'
+  | 'renal-flow'
+  | 'bladder-cycle'
+  | 'endocrine-pulse'
+  | 'lymph-flow'
+  | 'eye-reflex'
+  | 'auditory-wave'
+  | 'thermoregulation'
+  | 'pelvic-perfusion';
 
 export interface SystemAnimationConfig {
   id: SystemAnimationId;
@@ -83,6 +180,7 @@ export interface AnatomyStructure {
   baseColorHex: string;
   roughness?: number;
   animRole?: AnimRole;
+  animOrder?: number;
 }
 
 export interface SystemCameraPreset {
@@ -124,6 +222,7 @@ export interface SystemAttribution {
 
 export interface SystemDefinition {
   id: SystemId;
+  macroSystemId: MacroSystemId;
   name: string;
   shortName: string;
   tagline: string;

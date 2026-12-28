@@ -1,0 +1,123 @@
+import { buildCompactSystem } from '../systemBuilder';
+
+export const SPLEEN_SYSTEM = buildCompactSystem({
+  id: 'bazo',
+  macroSystemId: 'linfatico',
+  prefix: 'baz',
+  firestoreRegion: 'linfatico',
+  name: 'Bazo y Relaciones Esplácnicas',
+  shortName: 'Bazo',
+  tagline: 'Pulpa roja/blanca, vasos esplénicos y vecinos',
+  description: '9 estructuras del hipocondrio izquierdo: bazo, arteria/vena esplénicas, tronco celíaco, VMS, estómago, páncreas, riñón y suprarrenal izquierdos.',
+  accentHex: '#8c5063',
+  modelUrl: '/models/spleen.glb',
+  canonicalSize: 3.3,
+  animation: {
+    id: 'lymph-flow',
+    label: 'Filtración',
+    activeLabel: 'Filtración hemática esplénica',
+    tooltip: 'Simula la filtración arterial/venosa a través del parénquima esplénico',
+  },
+  keyPointsTitle: 'Claves Esplénicas',
+  regions: {
+    organo: { label: 'Bazo', color: '#8c5063', division: 'Linfoide' },
+    vascular: { label: 'Pedículo Esplénico y Celíaco', color: '#c36a5c', division: 'Vascularización' },
+    vecinas: { label: 'Órganos Vecinos', color: '#b88d7c', division: 'Relaciones' },
+  },
+  specs: [
+    { meshId: 'spleen', fma: 'FMA7196', es: 'Bazo', la: 'Splen / Lien', regionKey: 'organo', subgroup: 'Órgano principal', typeLabel: 'Órgano linfoide secundario', color: '#8c5063', roughness: 0.44, animRole: 'lymph-node-zone', animOrder: 2, desc: 'Mayor órgano linfoide del cuerpo (~150 g). Pulpa roja filtra eritrocitos senescentes y plaquetas; pulpa blanca (PALS y folículos) coordina inmunidad humoral y celular.', keyPoints: ['Protegido por costillas 9.ª–11.ª izquierdas', 'Borde anterior escotado palpable en esplenomegalia'], pearl: 'Tras esplenectomía aparece riesgo de sepsis fulminante por bacterias encapsuladas (neumococo, H. influenzae, meningococo) y cuerpos de Howell-Jolly en frotis.' },
+    { meshId: 'splenic-artery', fma: 'FMA14773', es: 'Arteria esplénica', la: 'A. splenica', regionKey: 'vascular', subgroup: 'Pedículo esplénico', typeLabel: 'Arteria visceral', color: '#c36a5c', animRole: 'artery', animOrder: 1, desc: 'Rama más larga y tortuosa del tronco celíaco; cruza el ligamento esplenorrenal hacia el hilio del bazo.', keyPoints: ['Origina arterias gástricas cortas y gastroomental izq.'], pearl: 'Sitio más frecuente de aneurisma de arterias viscerales abdominales.' },
+    { meshId: 'splenic-vein', fma: 'FMA14331', es: 'Vena esplénica', la: 'V. splenica', regionKey: 'vascular', subgroup: 'Pedículo esplénico', typeLabel: 'Vena visceral', color: '#6f89a5', animRole: 'vein', animOrder: 3, desc: 'Drena el bazo por detrás del cuerpo pancreático para unirse con la VMS y originar la vena porta.', keyPoints: ['Recibe la vena mesentérica inferior'], pearl: 'Su trombosis causa hipertensión portal segmentaria con várices fúndicas gástricas.' },
+    { meshId: 'celiac-trunk', fma: 'FMA50737', es: 'Tronco celíaco', la: 'Truncus coeliacus', regionKey: 'vascular', subgroup: 'Grandes ejes', typeLabel: 'Arteria mayor', color: '#d1886f', animRole: 'artery', animOrder: 0, desc: 'Origen común de las arterias esplénica, gástrica izquierda y hepática común a nivel T12.', keyPoints: ['Irrigación del intestino anterior'], pearl: 'Conecta el metabolismo gástrico, hepático y esplénico.' },
+    { meshId: 'superior-mesenteric-vein', fma: 'FMA14332', es: 'Vena mesentérica superior (VMS)', la: 'V. mesenterica superior', regionKey: 'vascular', subgroup: 'Grandes ejes', typeLabel: 'Vena visceral', color: '#587296', animRole: 'vein', animOrder: 3, desc: 'Asciende para encontrarse con la vena esplénica detrás del cuello pancreático.', keyPoints: ['Forma la vena porta junto a la esplénica'], pearl: 'Relación anatómica constante para localizar la confluencia portal en ecografía/TC.' },
+    { meshId: 'stomach', fma: 'FMA7148', es: 'Estómago (relación anterior)', la: 'Gaster', regionKey: 'vecinas', subgroup: 'Impresiones viscerales', typeLabel: 'Víscera hueca', color: '#cf9280', desc: 'Deja la impresión gástrica en la cara visceral del bazo y se conecta por el ligamento gastroesplénico.', keyPoints: ['Vasos gástricos cortos cruzan el ligamento gastroesplénico'], pearl: 'Oculta al bazo en una vista puramente anterior.' },
+    { meshId: 'pancreas', fma: 'FMA7198', es: 'Páncreas (cola en el hilio)', la: 'Pancreas', regionKey: 'vecinas', subgroup: 'Impresiones viscerales', typeLabel: 'Glándula mixta', color: '#d6b382', desc: 'La cola pancreática penetra el ligamento esplenorrenal hasta tocar el hilio esplénico.', keyPoints: ['Riesgo de fístula pancreática durante esplenectomía'], pearl: 'La proximidad anatómica exige ligadura cuidadosa del pedículo cerca del hilio.' },
+    { meshId: 'left-kidney', fma: 'FMA7205', es: 'Riñón izquierdo', la: 'Ren sinister', regionKey: 'vecinas', subgroup: 'Impresiones viscerales', typeLabel: 'Órgano retroperitoneal', color: '#a86b66', desc: 'Imprime su cara posteromedial sobre la cara visceral del bazo.', keyPoints: ['Impresión renal esplénica'], pearl: 'Las colecciones periesplénicas pueden confundirse con patología renal superior.' },
+    { meshId: 'left-adrenal', fma: 'FMA15630', es: 'Glándula suprarrenal izquierda', la: 'Gl. suprarenalis sinistra', regionKey: 'vecinas', subgroup: 'Impresiones viscerales', typeLabel: 'Glándula endocrina', color: '#dbb05c', desc: 'Se interpone entre el polo renal superior izquierdo y la relación medial esplénica.', keyPoints: ['Relación posteromedial'], pearl: 'Referencia útil en abordajes laparoscópicos del hipocondrio izquierdo.' },
+  ],
+  cameraPresets: [
+    { id: 'posterior', label: 'Vista posterior (hilio)', shortLabel: 'Posterior', position: [0.3, 0.25, -5.2], target: [0, 0, 0] },
+    { id: 'anterior', label: 'Vista anterior', shortLabel: 'Anterior', position: [0.3, 0.25, 5.2], target: [0, 0, 0] },
+    { id: 'lateral-izq', label: 'Lateral izquierda (9–11.ª cost.)', shortLabel: 'Lateral', position: [5.0, 0.2, 0.2], target: [0, 0, 0] },
+  ],
+  guidedTour: [
+    { id: 'sp-1', title: 'Bazo en Vista Posterior', subtitle: 'Parada 1 de 3 · Hipocondrio izquierdo', description: 'El estómago cubre anteriormente al bazo; desde atrás se observa con claridad su hilio.', presetId: 'posterior', focusMeshId: 'spleen', highlightMeshIds: ['spleen', 'left-kidney'], studyTip: 'Pulsa «Filtración» para ver el flujo hemático esplénico.' },
+    { id: 'sp-2', title: 'Pedículo Esplénico y Cola Pancreática', subtitle: 'Parada 2 de 3 · Ligamento esplenorrenal', description: 'Arteria y vena esplénicas acompañan a la cola pancreática hasta el hilio.', presetId: 'posterior', focusMeshId: 'splenic-artery', highlightMeshIds: ['splenic-artery', 'splenic-vein', 'pancreas'], studyTip: 'La arteria esplénica es el vaso visceral que más aneurismas presenta.' },
+    { id: 'sp-3', title: 'Relación Gástrica y Renal', subtitle: 'Parada 3 de 3 · Impresiones viscerales', description: 'Bazo aislado mediante Rayos X o Aislar para apreciar sus caras diafragmática y visceral.', presetId: 'lateral-izq', focusMeshId: 'stomach', highlightMeshIds: ['stomach', 'spleen', 'left-adrenal'], studyTip: 'Un trauma sobre costillas 9–11 izq. obliga a descartar laceración esplénica.' },
+  ],
+  clinicalQuestions: [
+    { id: 'sq-1', targetMeshId: 'spleen', regionKey: 'organo', vignette: 'Paciente politraumatizado con fracturas de las costillas 9.ª–11.ª izquierdas e hipotensión; el frotis post-quirúrgico muestra cuerpos de Howell-Jolly.', question: '¿Qué órgano linfoide fue extirpado?', options: [{ meshId: 'spleen', label: 'Bazo' }, { meshId: 'left-kidney', label: 'Riñón izquierdo' }, { meshId: 'pancreas', label: 'Páncreas' }, { meshId: 'left-adrenal', label: 'Suprarrenal izquierda' }], explanation: 'El bazo elimina los restos nucleares (cuerpos de Howell-Jolly) de los eritrocitos y protege contra gérmenes encapsulados.' },
+    { id: 'sq-2', targetMeshId: 'splenic-vein', regionKey: 'vascular', vignette: 'Paciente con pancreatitis crónica presenta várices gástricas aisladas sin cirrosis hepática.', question: '¿Qué vena corre detrás del páncreas y se trombosa generando hipertensión portal segmentaria?', options: [{ meshId: 'splenic-vein', label: 'Vena esplénica' }, { meshId: 'celiac-trunk', label: 'Tronco celíaco' }, { meshId: 'superior-mesenteric-vein', label: 'VMS' }, { meshId: 'splenic-artery', label: 'Arteria esplénica' }], explanation: 'La vena esplénica discurre íntimamente posterior al cuerpo y cola pancreáticos.' },
+  ],
+  divisionFilters: [
+    { id: 'Linfoide', label: 'Bazo' },
+    { id: 'Vascularización', label: 'Pedículo' },
+  ],
+  attribution: {
+    datasetLabel: 'BodyParts3D 3.0 (DBCLS)',
+    licenseName: 'CC BY-SA 2.1 Japan',
+    licenseUrl: 'https://creativecommons.org/licenses/by-sa/2.1/jp/deed.en',
+    repoUrl: 'https://github.com/organui/spleen-3d',
+    note: '9 estructuras esplénicas y periesplénicas.',
+  },
+});
+
+export const LYMPH_NODE_SYSTEM = buildCompactSystem({
+  id: 'ganglio',
+  macroSystemId: 'linfatico',
+  prefix: 'gan',
+  firestoreRegion: 'linfatico',
+  name: 'Ganglio Linfático (Microanatomía)',
+  shortName: 'Ganglio',
+  tagline: 'Cápsula, folículos B, paracorteza T y médula',
+  description: '7 compartimentos funcionales de un ganglio linfático humano: cápsula fibrosa, vasos aferentes/eferente, folículos linfoides, paracorteza, médula y red vascular.',
+  accentHex: '#7a5fa8',
+  modelUrl: '/models/lymph-node.glb',
+  canonicalSize: 3.1,
+  animation: {
+    id: 'lymph-flow',
+    label: 'Flujo linfático',
+    activeLabel: 'Tránsito linfático (cápsula abierta)',
+    tooltip: 'Retrae suavemente la cápsula para mostrar el recorrido de la linfa',
+  },
+  keyPointsTitle: 'Histología Funcional',
+  regions: {
+    estroma: { label: 'Cápsula y Vasos', color: '#c4ab8a', division: 'Arquitectura' },
+    zonas: { label: 'Zonas Inmunológicas', color: '#7a5fa8', division: 'Inmunidad' },
+  },
+  specs: [
+    { meshId: 'capsule', fma: 'UBERON:0002194', es: 'Cápsula fibrosa', la: 'Capsula nodi lymphatici', regionKey: 'estroma', subgroup: 'Cubierta y vasos', typeLabel: 'Tejido conectivo', color: '#d7c2a4', roughness: 0.56, animRole: 'capsule', animOrder: 0, desc: 'Envuelve el ganglio y envía trabéculas hacia el interior formando los senos subcapsulares y trabeculares.', keyPoints: ['Tejido conectivo denso', 'Perforada por vasos aferentes en la convexidad'], pearl: 'Activa «Flujo linfático» para retraer suavemente la cápsula y ver la arquitectura interna.' },
+    { meshId: 'afferent-vessels', fma: 'UBERON:0010396', es: 'Vasos linfáticos aferentes', la: 'Vasa lymphatica afferentia', regionKey: 'estroma', subgroup: 'Cubierta y vasos', typeLabel: 'Vaso linfático', color: '#7fb39b', animRole: 'lymph-node-zone', animOrder: 0, desc: 'Múltiples conductos con válvulas que ingresan por la superficie convexa trayendo linfa, antígenos y células dendríticas.', keyPoints: ['Ingresan al seno subcapsular', 'Conducción unidireccional'], pearl: 'Vía principal de llegada tanto de patógenos como de células tumorales en metástasis ganglionares.' },
+    { meshId: 'follicles', fma: 'UBERON:0010748', es: 'Folículos linfoides (corteza)', la: 'Folliculi lymphatici', regionKey: 'zonas', subgroup: 'Zonas B y T', typeLabel: 'Zona de linfocitos B', color: '#896bb7', animRole: 'lymph-node-zone', animOrder: 1, desc: 'Nódulos de la corteza externa ricos en linfocitos B. Los folículos secundarios presentan centros germinales con hipermutación somática.', keyPoints: ['Primarios (B vírgenes) vs secundarios (centro germinal)', 'Inmunidad humoral'], pearl: 'La hiperplasia folicular explica los ganglios aumentados y móviles en infecciones virales.' },
+    { meshId: 'paracortex', fma: 'UBERON:0010417', es: 'Paracorteza (zona T)', la: 'Paracortex', regionKey: 'zonas', subgroup: 'Zonas B y T', typeLabel: 'Zona de linfocitos T', color: '#5a8ebe', animRole: 'lymph-node-zone', animOrder: 2, desc: 'Región intermedia donde predominan linfocitos T y las vénulas de endotelio alto (HEV) por donde ingresan linfocitos desde la sangre.', keyPoints: ['Zona dependiente del timo (linfocitos T)', 'Vénulas de endotelio alto (HEV)'], pearl: 'En la inmunodeficiencia tipo DiGeorge (ausencia tímica) la paracorteza está gravemente hipoplásica.' },
+    { meshId: 'medulla', fma: 'UBERON:0002007', es: 'Médula (cordones y senos)', la: 'Medulla nodi lymphatici', regionKey: 'zonas', subgroup: 'Zonas B y T', typeLabel: 'Zona secretora/filtración', color: '#dfa282', animRole: 'lymph-node-zone', animOrder: 3, desc: 'Formada por cordones medulares (células plasmáticas productoras de anticuerpos) y senos medulares ricos en macrófagos.', keyPoints: ['Células plasmáticas y macrófagos', 'Converge en el hilio'], pearl: 'La histiocitosis sinusoidal es frecuente en ganglios que drenan tejidos inflamados o tumores.' },
+    { meshId: 'efferent-vessel', fma: 'UBERON:0010397', es: 'Vaso linfático eferente', la: 'Vas lymphaticum efferens', regionKey: 'estroma', subgroup: 'Cubierta y vasos', typeLabel: 'Vaso linfático', color: '#5ea686', animRole: 'lymph-node-zone', animOrder: 4, desc: 'Conducto único (o escaso) que emerge del hilio llevando linfa filtrada, anticuerpos y linfocitos activados hacia el conducto torácico o linfático derecho.', keyPoints: ['Emerge siempre por el hilio ganglionar', 'Desemboca en la circulación venosa'], pearl: 'Varios vasos aferentes entran, pero habitualmente solo uno o dos eferentes salen, ralentizando el flujo para optimizar el filtrado.' },
+    { meshId: 'blood-vessels', fma: 'UBERON:0004536', es: 'Vasos sanguíneos del hilio', la: 'Vasa sanguinea', regionKey: 'estroma', subgroup: 'Cubierta y vasos', typeLabel: 'Microvasculatura', color: '#c45e54', animRole: 'artery', animOrder: 2, desc: 'Arteria y vena ganglionares que nutren el órgano y alimentan las vénulas de endotelio alto en la paracorteza.', keyPoints: ['Entrada de linfocitos recirculantes'], pearl: 'Permiten que los linfocitos T y B migren continuamente entre sangre y ganglios.' },
+  ],
+  cameraPresets: [
+    { id: 'anterior', label: 'Vista frontal', shortLabel: 'Frontal', position: [0.3, 0.2, 5.1], target: [0, 0, 0] },
+    { id: 'hilio', label: 'Hilio eferente', shortLabel: 'Hilio', position: [0.2, 4.9, 1.4], target: [0, 0.2, 0] },
+    { id: 'lateral', label: 'Vista lateral', shortLabel: 'Lateral', position: [4.9, 0.2, 0.3], target: [0, 0, 0] },
+  ],
+  guidedTour: [
+    { id: 'ln-1', title: 'Entrada Aferente y Cápsula', subtitle: 'Parada 1 de 4 · Filtración', description: 'La linfa ingresa por múltiples aferentes perforando la cápsula convexa.', presetId: 'anterior', focusMeshId: 'afferent-vessels', highlightMeshIds: ['capsule', 'afferent-vessels'], studyTip: 'Pulsa «Flujo linfático» para abrir la cápsula suavemente.' },
+    { id: 'ln-2', title: 'Folículos Corticales (B)', subtitle: 'Parada 2 de 4 · Respuesta humoral', description: 'Los linfocitos B forman centros germinales productores de anticuerpos.', presetId: 'anterior', focusMeshId: 'follicles', highlightMeshIds: ['follicles'], studyTip: 'Linfoadenopatía reactiva suele ampliar los centros germinales.' },
+    { id: 'ln-3', title: 'Paracorteza (T)', subtitle: 'Parada 3 de 4 · Respuesta celular', description: 'Rica en linfocitos T que llegan desde la sangre por las vénulas de endotelio alto.', presetId: 'lateral', focusMeshId: 'paracortex', highlightMeshIds: ['paracortex', 'blood-vessels'], studyTip: 'Afectada severamente en aplasia tímica (síndrome de DiGeorge).' },
+    { id: 'ln-4', title: 'Médula e Hilio Eferente', subtitle: 'Parada 4 de 4 · Salida filtrada', description: 'Células plasmáticas y macrófagos depuran la linfa antes de salir por el vaso eferente.', presetId: 'hilio', focusMeshId: 'efferent-vessel', highlightMeshIds: ['medulla', 'efferent-vessel'], studyTip: 'Secuencia clave: Aferente → Subcapsular → Corteza → Paracorteza → Médula → Eferente.' },
+  ],
+  clinicalQuestions: [
+    { id: 'gq-1', targetMeshId: 'paracortex', regionKey: 'zonas', vignette: 'Recién nacido con hipoplasia tímica, tetania hipocalcémica y cardiopatía conotroncal (síndrome de DiGeorge).', question: '¿Qué zona del ganglio linfático depende de los linfocitos T y se halla ausente?', options: [{ meshId: 'paracortex', label: 'Paracorteza' }, { meshId: 'follicles', label: 'Folículos corticales' }, { meshId: 'capsule', label: 'Cápsula fibrosa' }, { meshId: 'afferent-vessels', label: 'Vasos aferentes' }], explanation: 'La paracorteza aloja los linfocitos T y las vénulas de endotelio alto.' },
+    { id: 'gq-2', targetMeshId: 'follicles', regionKey: 'zonas', vignette: 'Biopsia ganglionar que evidencia proliferación prominente de centros germinales reactivos tras infección viral.', question: '¿Qué compartimento cortical alberga principalmente linfocitos B?', options: [{ meshId: 'follicles', label: 'Folículos linfoides' }, { meshId: 'paracortex', label: 'Paracorteza' }, { meshId: 'efferent-vessel', label: 'Vaso eferente' }, { meshId: 'blood-vessels', label: 'Vasos sanguíneos' }], explanation: 'Los folículos primarios y secundarios son la zona B del ganglio.' },
+  ],
+  divisionFilters: [
+    { id: 'Inmunidad', label: 'Zonas B/T' },
+    { id: 'Arquitectura', label: 'Cápsula/Vasos' },
+  ],
+  attribution: {
+    datasetLabel: 'HRA / HuBMAP NIH Lymph Node (CC BY 4.0)',
+    licenseName: 'CC BY 4.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+    repoUrl: 'https://github.com/organui/lymph-3d',
+    note: '7 compartimentos microanatómicos de un ganglio linfático humano.',
+  },
+});

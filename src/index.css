@@ -105,6 +105,10 @@ body,
   padding-top: max(0.75rem, env(safe-area-inset-top));
 }
 
+.top-safe {
+  top: max(0.625rem, env(safe-area-inset-top));
+}
+
 .font-display {
   font-family: 'Instrument Serif', 'Source Serif 4', Georgia, serif;
 }

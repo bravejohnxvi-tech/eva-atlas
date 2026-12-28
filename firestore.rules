@@ -6,7 +6,7 @@ rules_version = '2';
 //    - Document ID: deterministic "{uid}__{boneId}"
 //    - ownerId: string (required, immutable, == request.auth.uid, size <= 128)
 //    - boneId: string (required, immutable, pattern ^[a-z0-9-]+$, size 1..80)
-//    - region: string (required, enum: craneo | columna | torax | miembro-superior | pelvis-miembro-inferior)
+//    - region: string (required, enum of 10 anatomical regions/systems)
 //    - status: string (required, enum: studying | mastered)
 //    - bookmarked: bool (required)
 //    - updatedAt: timestamp (required, == request.time)
@@ -15,7 +15,7 @@ rules_version = '2';
 //    - Document ID: deterministic "{uid}__{boneId}"
 //    - ownerId: string (required, immutable, == request.auth.uid, size <= 128)
 //    - boneId: string (required, immutable, pattern ^[a-z0-9-]+$, size 1..80)
-//    - content: string (required, size 1..2000)
+//    - content: string (required, non-blank after trim, size 1..2000)
 //    - updatedAt: timestamp (required, == request.time)
 //
 // 3. Collection /quizAttempts/{attemptId}
@@ -25,7 +25,7 @@ rules_version = '2';
 //    - region: string (required, pattern ^[a-z-]+$, size 1..40)
 //    - score: int (required, 0 <= score <= total)
 //    - total: int (required, 1 <= total <= 50)
-//    - missedBoneIds: list<string> (required, size <= 50)
+//    - missedBoneIds: list<string> (required, size <= 50, slug elements joined <= 4049 chars)
 //    - createdAt: timestamp (required, == request.time)
 //
 // Access Matrix:
@@ -49,12 +49,12 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function hasRequiredFields(fields) {
-      return request.resource.data.keys().hasAll(fields);
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
     }
 
-    function hasOnlyAllowedFields(fields) {
-      return request.resource.data.keys().hasOnly(fields);
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
     }
 
     function areImmutableFieldsUnchanged(fields) {
@@ -68,13 +68,25 @@ service cloud.firestore {
         && boneId.matches("^[a-z0-9-]+$");
     }
 
+    function isValidJoinedBoneIds(joined) {
+      return joined is string
+        && joined.size() >= 1
+        && joined.size() <= 4049
+        && joined.matches("^[a-z0-9-]{1,80}(,[a-z0-9-]{1,80})*$");
+    }
+
     function isValidRegion(region) {
       return region in [
         'craneo',
         'columna',
         'torax',
         'miembro-superior',
-        'pelvis-miembro-inferior'
+        'pelvis-miembro-inferior',
+        'muscular',
+        'corazon',
+        'vascular',
+        'encefalo',
+        'respiratorio'
       ];
     }
 
@@ -90,8 +102,8 @@ service cloud.firestore {
     }
 
     function isValidBoneProgress(data) {
-      return hasRequiredFields(['ownerId', 'boneId', 'region', 'status', 'bookmarked', 'updatedAt'])
-        && hasOnlyAllowedFields(['ownerId', 'boneId', 'region', 'status', 'bookmarked', 'updatedAt'])
+      return hasRequiredFields(data, ['ownerId', 'boneId', 'region', 'status', 'bookmarked', 'updatedAt'])
+        && hasOnlyAllowedFields(data, ['ownerId', 'boneId', 'region', 'status', 'bookmarked', 'updatedAt'])
         && data.ownerId is string
         && data.ownerId.size() >= 1
         && data.ownerId.size() <= 128
@@ -104,8 +116,8 @@ service cloud.firestore {
     }
 
     function isValidStudyNote(data) {
-      return hasRequiredFields(['ownerId', 'boneId', 'content', 'updatedAt'])
-        && hasOnlyAllowedFields(['ownerId', 'boneId', 'content', 'updatedAt'])
+      return hasRequiredFields(data, ['ownerId', 'boneId', 'content', 'updatedAt'])
+        && hasOnlyAllowedFields(data, ['ownerId', 'boneId', 'content', 'updatedAt'])
         && data.ownerId is string
         && data.ownerId.size() >= 1
         && data.ownerId.size() <= 128
@@ -113,13 +125,14 @@ service cloud.firestore {
         && data.content is string
         && data.content.size() >= 1
         && data.content.size() <= 2000
+        && data.content.trim().size() >= 1
         && data.updatedAt is timestamp
         && data.updatedAt == request.time;
     }
 
     function isValidQuizAttempt(data) {
-      return hasRequiredFields(['ownerId', 'mode', 'region', 'score', 'total', 'missedBoneIds', 'createdAt'])
-        && hasOnlyAllowedFields(['ownerId', 'mode', 'region', 'score', 'total', 'missedBoneIds', 'createdAt'])
+      return hasRequiredFields(data, ['ownerId', 'mode', 'region', 'score', 'total', 'missedBoneIds', 'createdAt'])
+        && hasOnlyAllowedFields(data, ['ownerId', 'mode', 'region', 'score', 'total', 'missedBoneIds', 'createdAt'])
         && data.ownerId is string
         && data.ownerId.size() >= 1
         && data.ownerId.size() <= 128
@@ -133,6 +146,7 @@ service cloud.firestore {
         && data.score <= data.total
         && data.missedBoneIds is list
         && data.missedBoneIds.size() <= 50
+        && (data.missedBoneIds.size() == 0 || isValidJoinedBoneIds(data.missedBoneIds.join(',')))
         && data.createdAt is timestamp
         && data.createdAt == request.time;
     }

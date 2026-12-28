@@ -5,8 +5,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'meshoptimizer';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
-import { BONE_BY_ID } from '../data/skeletal/bones';
-import type { CameraPreset, CutPlaneAxis, DisplayMode } from '../data/skeletal/types';
+import type { CutPlaneAxis, DisplayMode } from '../data/skeletal/types';
+import type { AnatomyStructure, SystemDefinition } from '../data/anatomyTypes';
 
 export interface CutPlaneState {
   axis: CutPlaneAxis;
@@ -15,46 +15,27 @@ export interface CutPlaneState {
 }
 
 export interface HoverPayload {
-  boneId: string;
+  structureId: string;
   x: number;
   y: number;
 }
 
-interface SkeletonSceneProps {
-  selectedBoneId: string | null;
-  hoveredBoneId: string | null;
-  hiddenIds: Set<string>;
-  displayMode: DisplayMode;
-  showArticulations: boolean;
-  explodeAmount: number;
-  cutPlane: CutPlaneState;
-  breathingActive: boolean;
-  darkTheme: boolean;
-  suppressHover: boolean;
-  quizHighlightBoneId: string | null;
-  quizFlash: { boneId: string; correct: boolean } | null;
-  tourHighlightIds: Set<string>;
-  activeCameraGoal: { position: [number, number, number]; target: [number, number, number]; nonce: number } | null;
-  focusBoneRequest: { boneId: string; nonce: number } | null;
-  onSelectBone: (boneId: string) => void;
-  onHoverBone: (payload: HoverPayload | null) => void;
-  onLoadProgress: (pct: number) => void;
-  onLoadComplete: (boundsMap: Record<string, { center: [number, number, number]; radius: number }>) => void;
-  onLoadError: (msg: string) => void;
+interface SceneBoundsInfo {
+  floorY: number;
+  cutRanges: Record<Exclude<CutPlaneAxis, 'none'>, { min: number; max: number }>;
+  planeSize: number;
+  center: [number, number, number];
 }
 
-const REGION_BASE_EXPLODE: Record<string, THREE.Vector3> = {
-  craneo: new THREE.Vector3(0, 0.42, 0),
-  columna: new THREE.Vector3(0, 0.0, -0.25),
-  torax: new THREE.Vector3(0, 0.08, 0.2),
-  'miembro-superior': new THREE.Vector3(0, 0, 0),
-  'pelvis-miembro-inferior': new THREE.Vector3(0, -0.25, 0),
-};
-
-const CUT_RANGES: Record<Exclude<CutPlaneAxis, 'none'>, { min: number; max: number }> = {
-  sagital: { min: -0.85, max: 0.85 },
-  coronal: { min: -0.55, max: 0.55 },
-  transversal: { min: -2.05, max: 2.05 },
+const DEFAULT_BOUNDS: SceneBoundsInfo = {
+  floorY: -2.06,
+  cutRanges: {
+    sagital: { min: -0.9, max: 0.9 },
+    coronal: { min: -0.6, max: 0.6 },
+    transversal: { min: -2.05, max: 2.05 },
+  },
+  planeSize: 4.6,
+  center: [0, 0, 0],
 };
 
 const POSTERIOR_SUBGROUPS = new Set([
@@ -63,6 +44,15 @@ const POSTERIOR_SUBGROUPS = new Set([
   'Columna lumbar',
   'Sacro',
   'Discos intervertebrales',
+  'Dorso superficial',
+  'Dorso intermedio',
+  'Dorso profundo',
+  'Suboccipitales',
+  'Rotadores profundos de cadera',
+  'Muslo posterior (isquiotibiales)',
+  'Pierna posterior (tríceps sural)',
+  'Pierna posterior profunda',
+  'Cerebelo',
 ]);
 
 const POSTERIOR_IDS = new Set([
@@ -71,39 +61,20 @@ const POSTERIOR_IDS = new Set([
   'left-scapula',
   'right-calcaneus',
   'left-calcaneus',
+  'cor-left-atrium',
+  'enc-cerebellum',
+  'enc-left-occipital',
+  'enc-right-occipital',
+  'res-right-posterior-basal',
+  'res-left-posterior-basal',
+  'res-right-superior',
+  'res-left-superior',
 ]);
-
-interface MeshMeta {
-  mesh: THREE.Mesh;
-  boneId: string;
-  basePos: THREE.Vector3;
-  baseRot: THREE.Euler;
-  worldCenter: THREE.Vector3;
-  regionCenter: THREE.Vector3;
-  explodeDir: THREE.Vector3;
-  baseColor: THREE.Color;
-  material: THREE.MeshStandardMaterial;
-  ribIndex: number;
-  sideSign: number;
-  isRib: boolean;
-  isCostalCartilage: boolean;
-  isSternum: boolean;
-}
 
 function getRibNumber(id: string): number {
   const words = [
-    'first',
-    'second',
-    'third',
-    'fourth',
-    'fifth',
-    'sixth',
-    'seventh',
-    'eighth',
-    'ninth',
-    'tenth',
-    'eleventh',
-    'twelfth',
+    'first', 'second', 'third', 'fourth', 'fifth', 'sixth',
+    'seventh', 'eighth', 'ninth', 'tenth', 'eleventh', 'twelfth',
   ];
   for (let i = 0; i < words.length; i++) {
     if (id.includes(`-${words[i]}-`)) return i + 1;
@@ -112,32 +83,76 @@ function getRibNumber(id: string): number {
   return 0;
 }
 
-const SkeletonInner: React.FC<SkeletonSceneProps> = ({
-  selectedBoneId,
-  hoveredBoneId,
+interface MeshMeta {
+  mesh: THREE.Mesh;
+  structure: AnatomyStructure;
+  basePos: THREE.Vector3;
+  baseRot: THREE.Euler;
+  baseScale: THREE.Vector3;
+  worldCenter: THREE.Vector3;
+  regionCenter: THREE.Vector3;
+  explodeDir: THREE.Vector3;
+  baseColor: THREE.Color;
+  material: THREE.MeshStandardMaterial;
+  ribIndex: number;
+  sideSign: number;
+}
+
+interface InnerProps {
+  system: SystemDefinition;
+  selectedId: string | null;
+  hoveredId: string | null;
+  hiddenIds: Set<string>;
+  displayMode: DisplayMode;
+  showRelated: boolean;
+  explodeAmount: number;
+  cutPlane: CutPlaneState;
+  animationActive: boolean;
+  darkTheme: boolean;
+  suppressHover: boolean;
+  isMobile: boolean;
+  quizHighlightId: string | null;
+  quizFlash: { structureId: string; correct: boolean } | null;
+  tourHighlightIds: Set<string>;
+  activeCameraGoal: { position: [number, number, number]; target: [number, number, number]; nonce: number } | null;
+  focusRequest: { structureId: string; nonce: number } | null;
+  onSelect: (structureId: string) => void;
+  onHover: (payload: HoverPayload | null) => void;
+  onLoadProgress: (pct: number) => void;
+  onLoadReady: (info: SceneBoundsInfo) => void;
+  onLoadError: (msg: string) => void;
+  onSceneStartLoad: () => void;
+}
+
+const SystemSceneInner: React.FC<InnerProps> = ({
+  system,
+  selectedId,
+  hoveredId,
   hiddenIds,
   displayMode,
-  showArticulations,
+  showRelated,
   explodeAmount,
   cutPlane,
-  breathingActive,
+  animationActive,
   darkTheme,
   suppressHover,
-  quizHighlightBoneId,
+  isMobile,
+  quizHighlightId,
   quizFlash,
   tourHighlightIds,
   activeCameraGoal,
-  focusBoneRequest,
-  onSelectBone,
-  onHoverBone,
+  focusRequest,
+  onSelect,
+  onHover,
   onLoadProgress,
-  onLoadComplete,
+  onLoadReady,
   onLoadError,
+  onSceneStartLoad,
 }) => {
   const { camera } = useThree();
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
-  const rootGroupRef = useRef<THREE.Group>(null);
-  const [sceneRoot, setSceneRoot] = useState<THREE.Object3D | null>(null);
+  const [sceneWrapper, setSceneWrapper] = useState<THREE.Group | null>(null);
+  const [boundsInfo, setBoundsInfo] = useState<SceneBoundsInfo>(DEFAULT_BOUNDS);
   const metasRef = useRef<MeshMeta[]>([]);
   const pointerDownPos = useRef<{ x: number; y: number } | null>(null);
 
@@ -146,20 +161,32 @@ const SkeletonInner: React.FC<SkeletonSceneProps> = ({
     target: THREE.Vector3;
     active: boolean;
   }>({
-    pos: new THREE.Vector3(0, 0.15, 6.2),
-    target: new THREE.Vector3(0, 0, 0),
+    pos: new THREE.Vector3(...system.cameraPresets[0].position),
+    target: new THREE.Vector3(...system.cameraPresets[0].target),
     active: false,
   });
 
   const clipPlane = useMemo(() => new THREE.Plane(new THREE.Vector3(-1, 0, 0), 100), []);
   const currentExplodeRef = useRef(0);
-  const breathPhaseRef = useRef(0);
+  const animPhaseRef = useRef(0);
   const pulseRef = useRef(0);
 
-  // Load GLB once with local MeshoptDecoder
+  // Load GLB cleanly whenever system.id changes
   useEffect(() => {
     let cancelled = false;
-    let loadedRoot: THREE.Object3D | null = null;
+    onSceneStartLoad();
+    onLoadProgress(4);
+
+    // Clear previous scene meshes
+    const prevMetas = metasRef.current;
+    metasRef.current = [];
+    setSceneWrapper(null);
+    for (const m of prevMetas) {
+      m.material.dispose();
+      m.mesh.geometry?.dispose();
+    }
+    currentExplodeRef.current = 0;
+    animPhaseRef.current = 0;
 
     async function load() {
       try {
@@ -170,17 +197,60 @@ const SkeletonInner: React.FC<SkeletonSceneProps> = ({
         loader.setMeshoptDecoder(MeshoptDecoder);
 
         loader.load(
-          '/models/skeleton.glb',
+          system.modelUrl,
           (gltf) => {
-            if (cancelled) return;
-            loadedRoot = gltf.scene;
-            loadedRoot.updateMatrixWorld(true);
+            if (cancelled) {
+              gltf.scene.traverse((obj) => {
+                if ((obj as THREE.Mesh).isMesh) {
+                  (obj as THREE.Mesh).geometry?.dispose();
+                }
+              });
+              return;
+            }
+
+            const rawRoot = gltf.scene;
+            const wrapper = new THREE.Group();
+            wrapper.add(rawRoot);
+
+            if (!system.useNativeTransform) {
+              rawRoot.updateMatrixWorld(true);
+              const rawBox = new THREE.Box3().setFromObject(rawRoot);
+              const rawCenter = new THREE.Vector3();
+              const rawSize = new THREE.Vector3();
+              rawBox.getCenter(rawCenter);
+              rawBox.getSize(rawSize);
+              const maxDim = Math.max(0.001, rawSize.x, rawSize.y, rawSize.z);
+              const uniformScale = system.canonicalSize / maxDim;
+              rawRoot.scale.setScalar(uniformScale);
+              rawRoot.position.set(
+                -rawCenter.x * uniformScale,
+                -rawCenter.y * uniformScale,
+                -rawCenter.z * uniformScale
+              );
+            }
+
+            wrapper.updateMatrixWorld(true);
+            const fullBox = new THREE.Box3().setFromObject(wrapper);
+            const fullSize = new THREE.Vector3();
+            const fullCenter = new THREE.Vector3();
+            fullBox.getSize(fullSize);
+            fullBox.getCenter(fullCenter);
+
+            const info: SceneBoundsInfo = {
+              floorY: system.useNativeTransform ? -2.06 : fullBox.min.y - 0.06,
+              cutRanges: {
+                sagital: { min: fullBox.min.x - 0.05, max: fullBox.max.x + 0.05 },
+                coronal: { min: fullBox.min.z - 0.05, max: fullBox.max.z + 0.05 },
+                transversal: { min: fullBox.min.y - 0.05, max: fullBox.max.y + 0.05 },
+              },
+              planeSize: Math.max(2.2, fullSize.x, fullSize.y, fullSize.z) * 1.15,
+              center: [fullCenter.x, fullCenter.y, fullCenter.z],
+            };
 
             const regionBoxes: Record<string, THREE.Box3> = {};
             const collected: MeshMeta[] = [];
-            const boundsMap: Record<string, { center: [number, number, number]; radius: number }> = {};
 
-            loadedRoot.traverse((obj) => {
+            wrapper.traverse((obj) => {
               if (!(obj as THREE.Mesh).isMesh) return;
               const mesh = obj as THREE.Mesh;
               const rawId =
@@ -190,118 +260,133 @@ const SkeletonInner: React.FC<SkeletonSceneProps> = ({
                 mesh.name ||
                 mesh.parent?.name ||
                 '';
-              const bone = BONE_BY_ID[rawId];
-              const boneId = bone ? bone.id : rawId;
+
+              const structure = system.structureByMeshId[rawId];
+              if (!structure) {
+                mesh.visible = false;
+                return;
+              }
 
               const worldBox = new THREE.Box3().setFromObject(mesh);
               const worldCenter = new THREE.Vector3();
-              const size = new THREE.Vector3();
               worldBox.getCenter(worldCenter);
-              worldBox.getSize(size);
-              const radius = Math.max(0.06, size.length() * 0.5);
-              boundsMap[boneId] = {
-                center: [worldCenter.x, worldCenter.y, worldCenter.z],
-                radius,
-              };
 
-              if (bone) {
-                const rKey =
-                  bone.region === 'miembro-superior'
-                    ? `${bone.region}-${bone.laterality}`
-                    : bone.region === 'pelvis-miembro-inferior'
-                      ? `${bone.region}-${bone.laterality}`
-                      : bone.region;
-                if (!regionBoxes[rKey]) regionBoxes[rKey] = new THREE.Box3();
-                regionBoxes[rKey].expandByPoint(worldCenter);
-              }
+              const rKey =
+                system.id === 'esqueletico' &&
+                (structure.regionKey === 'miembro-superior' ||
+                  structure.regionKey === 'pelvis-miembro-inferior')
+                  ? `${structure.regionKey}-${structure.laterality}`
+                  : structure.regionKey;
+              if (!regionBoxes[rKey]) regionBoxes[rKey] = new THREE.Box3();
+              regionBoxes[rKey].expandByPoint(worldCenter);
 
-              // Choose warm museum atelier anatomical base tint
-              let baseHex = '#e6dac4';
-              let roughness = 0.54;
-              let metalness = 0.03;
-              if (bone?.subgroup === 'Cartílagos costales') {
-                baseHex = '#8eb5ac';
-                roughness = 0.42;
-              } else if (bone?.subgroup === 'Discos intervertebrales') {
-                baseHex = '#7790a6';
-                roughness = 0.48;
-              }
-
+              const baseColor = new THREE.Color(structure.baseColorHex);
               const mat = new THREE.MeshStandardMaterial({
-                color: new THREE.Color(baseHex),
-                roughness,
-                metalness,
+                color: baseColor,
+                roughness: structure.roughness ?? 0.54,
+                metalness: 0.04,
                 side: THREE.FrontSide,
-                clipShadows: true,
+                clipShadows: false,
               });
 
               mesh.material = mat;
-              mesh.castShadow = true;
-              mesh.receiveShadow = true;
-              mesh.userData.boneId = boneId;
+              mesh.userData.structureId = structure.id;
 
-              const isRib = bone?.subgroup === 'Costillas';
-              const isCostalCartilage = bone?.subgroup === 'Cartílagos costales';
-              const isSternum = bone?.subgroup === 'Esternón';
-              const sideSign = boneId.startsWith('right-') ? -1 : boneId.startsWith('left-') ? 1 : 0;
+              const sideSign =
+                structure.meshId.startsWith('right-') || structure.laterality === 'derecho'
+                  ? -1
+                  : structure.meshId.startsWith('left-') || structure.laterality === 'izquierdo'
+                    ? 1
+                    : 0;
 
               collected.push({
                 mesh,
-                boneId,
+                structure,
                 basePos: mesh.position.clone(),
                 baseRot: mesh.rotation.clone(),
+                baseScale: mesh.scale.clone(),
                 worldCenter,
                 regionCenter: new THREE.Vector3(),
                 explodeDir: new THREE.Vector3(),
-                baseColor: new THREE.Color(baseHex),
+                baseColor,
                 material: mat,
-                ribIndex: getRibNumber(boneId),
+                ribIndex: getRibNumber(structure.meshId),
                 sideSign,
-                isRib,
-                isCostalCartilage,
-                isSternum,
               });
             });
 
-            // Compute regional explode centers & radial vectors
+            // Compute explode displacement in mesh parent's local coordinate scale
+            const invRootScale = rawRoot.scale.x > 0 ? 1 / rawRoot.scale.x : 1;
+            const globalCenter = fullCenter.clone();
+
             for (const m of collected) {
-              const bone = BONE_BY_ID[m.boneId];
-              const rKey = bone
-                ? bone.region === 'miembro-superior' || bone.region === 'pelvis-miembro-inferior'
-                  ? `${bone.region}-${bone.laterality}`
-                  : bone.region
-                : 'torax';
-              const rBox = regionBoxes[rKey];
-              if (rBox) {
-                rBox.getCenter(m.regionCenter);
+              const s = m.structure;
+              let dir: THREE.Vector3;
+
+              if (system.id === 'esqueletico') {
+                const rKey =
+                  s.regionKey === 'miembro-superior' || s.regionKey === 'pelvis-miembro-inferior'
+                    ? `${s.regionKey}-${s.laterality}`
+                    : s.regionKey;
+                const rBox = regionBoxes[rKey];
+                if (rBox) rBox.getCenter(m.regionCenter);
+                dir = m.worldCenter.clone().sub(m.regionCenter);
+                if (s.regionKey === 'craneo') {
+                  dir.multiplyScalar(1.35);
+                  dir.y += 0.42;
+                } else if (s.regionKey === 'torax') {
+                  dir.multiplyScalar(0.95);
+                  if (s.animRole === 'sternum') dir.z += 0.35;
+                  dir.y += 0.08;
+                  dir.z += 0.2;
+                } else if (s.regionKey === 'columna') {
+                  dir.multiplyScalar(0.5);
+                  dir.y = (m.worldCenter.y - 0.6) * 0.45;
+                  dir.z -= 0.25;
+                } else if (s.regionKey === 'miembro-superior') {
+                  dir.multiplyScalar(0.6);
+                  dir.x += m.sideSign * 0.28;
+                } else if (s.regionKey === 'pelvis-miembro-inferior') {
+                  dir.multiplyScalar(0.42);
+                  dir.x += m.sideSign * 0.14;
+                  dir.y -= 0.25;
+                }
+              } else {
+                // Clean radial explosion away from organ/body center for all other 5 systems
+                dir = m.worldCenter.clone().sub(globalCenter);
+                if (dir.lengthSq() < 0.0001) dir.set(0, 0.2, 0);
+                if (system.id === 'muscular' || system.id === 'vascular') {
+                  dir.multiplyScalar(0.65);
+                  dir.x *= 1.3;
+                } else if (system.id === 'respiratorio') {
+                  dir.multiplyScalar(m.structure.animRole === 'airway' ? 0.18 : 0.85);
+                } else if (system.id === 'corazon') {
+                  dir.multiplyScalar(0.8);
+                } else if (system.id === 'encefalo') {
+                  dir.multiplyScalar(0.95);
+                }
               }
-              const dir = m.worldCenter.clone().sub(m.regionCenter);
-              if (bone?.region === 'craneo') {
-                dir.multiplyScalar(1.35);
-                dir.add(REGION_BASE_EXPLODE.craneo);
-              } else if (bone?.region === 'torax') {
-                dir.multiplyScalar(0.95);
-                if (m.isSternum) dir.z += 0.35;
-                dir.add(REGION_BASE_EXPLODE.torax);
-              } else if (bone?.region === 'columna') {
-                dir.multiplyScalar(0.5);
-                dir.y = (m.worldCenter.y - 0.6) * 0.45;
-                dir.add(REGION_BASE_EXPLODE.columna);
-              } else if (bone?.region === 'miembro-superior') {
-                dir.multiplyScalar(0.6);
-                dir.x += m.sideSign * 0.28;
-              } else if (bone?.region === 'pelvis-miembro-inferior') {
-                dir.multiplyScalar(0.42);
-                dir.x += m.sideSign * 0.14;
-                dir.add(REGION_BASE_EXPLODE['pelvis-miembro-inferior']);
-              }
+
+              // Convert world-space displacement into local units of mesh.position parent
+              dir.multiplyScalar(invRootScale);
               m.explodeDir.copy(dir);
             }
 
             metasRef.current = collected;
-            setSceneRoot(loadedRoot);
+            setBoundsInfo(info);
+            setSceneWrapper(wrapper);
             onLoadProgress(100);
-            onLoadComplete(boundsMap);
+            onLoadReady(info);
+
+            // Reset camera cleanly to system default preset
+            const preset = system.cameraPresets[0];
+            if (preset) {
+              cameraGoalRef.current = {
+                pos: new THREE.Vector3(...preset.position),
+                target: new THREE.Vector3(...preset.target),
+                active: true,
+              };
+            }
           },
           (evt) => {
             if (cancelled) return;
@@ -311,8 +396,8 @@ const SkeletonInner: React.FC<SkeletonSceneProps> = ({
           },
           (err) => {
             if (cancelled) return;
-            console.error('Error cargando skeleton.glb:', err);
-            onLoadError('No se pudo cargar el modelo 3D del esqueleto. Verifica tu conexión y recarga la página.');
+            console.error(`Error cargando ${system.modelUrl}:`, err);
+            onLoadError(`No se pudo cargar el modelo 3D de ${system.name}. Verifica tu conexión.`);
           }
         );
       } catch (err) {
@@ -327,17 +412,22 @@ const SkeletonInner: React.FC<SkeletonSceneProps> = ({
 
     return () => {
       cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [system.id]);
+
+  // Dispose on unmount
+  useEffect(() => {
+    return () => {
       for (const m of metasRef.current) {
         m.material.dispose();
         m.mesh.geometry?.dispose();
       }
       metasRef.current = [];
-      loadedRoot = null;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Update camera goal from preset request
+  // Update camera goal from preset
   useEffect(() => {
     if (!activeCameraGoal) return;
     cameraGoalRef.current = {
@@ -347,41 +437,42 @@ const SkeletonInner: React.FC<SkeletonSceneProps> = ({
     };
   }, [activeCameraGoal]);
 
-  // Update camera goal when focusing a single bone
+  // Focus single structure
   useEffect(() => {
-    if (!focusBoneRequest || metasRef.current.length === 0) return;
-    const meta = metasRef.current.find((m) => m.boneId === focusBoneRequest.boneId);
+    if (!focusRequest || metasRef.current.length === 0) return;
+    const meta = metasRef.current.find((m) => m.structure.id === focusRequest.structureId);
     if (!meta) return;
-    const bone = BONE_BY_ID[meta.boneId];
+    const s = meta.structure;
     const box = new THREE.Box3().setFromObject(meta.mesh);
     const center = new THREE.Vector3();
     const size = new THREE.Vector3();
     box.getCenter(center);
     box.getSize(size);
-    const radius = Math.max(0.14, size.length() * 0.5);
-    const dist = Math.max(0.65, Math.min(3.8, radius * 3.1));
+    const radius = Math.max(0.18, size.length() * 0.5);
+    const distFactor = isMobile ? 3.6 : 3.05;
+    const dist = Math.max(0.8, Math.min(5.2, radius * distFactor));
 
     const isPosterior =
-      POSTERIOR_IDS.has(meta.boneId) || (bone ? POSTERIOR_SUBGROUPS.has(bone.subgroup) : false);
+      POSTERIOR_IDS.has(s.id) || POSTERIOR_SUBGROUPS.has(s.subgroup);
     const offset = isPosterior
-      ? new THREE.Vector3(dist * 0.25, radius * 0.35, -dist)
-      : new THREE.Vector3(dist * 0.25, radius * 0.28, dist);
+      ? new THREE.Vector3(dist * 0.25, radius * 0.3, -dist)
+      : new THREE.Vector3(dist * 0.25, radius * 0.26, dist);
 
     cameraGoalRef.current = {
       pos: center.clone().add(offset),
       target: center,
       active: true,
     };
-  }, [focusBoneRequest]);
+  }, [focusRequest, isMobile]);
 
-  // Compute cutting plane normal & constant
+  // Cutting plane math
   const cutPlaneActive = cutPlane.axis !== 'none';
   useEffect(() => {
     if (cutPlane.axis === 'none') {
       clipPlane.set(new THREE.Vector3(0, -1, 0), 100);
       return;
     }
-    const range = CUT_RANGES[cutPlane.axis];
+    const range = boundsInfo.cutRanges[cutPlane.axis];
     const t = (cutPlane.position + 1) / 2;
     const coord = range.min + t * (range.max - range.min);
     const sign = cutPlane.flipped ? 1 : -1;
@@ -392,28 +483,31 @@ const SkeletonInner: React.FC<SkeletonSceneProps> = ({
     } else {
       clipPlane.set(new THREE.Vector3(0, sign, 0), -sign * coord);
     }
-  }, [cutPlane, clipPlane]);
+  }, [cutPlane, clipPlane, boundsInfo]);
 
-  // Active articulating set
-  const articulatingSet = useMemo(() => {
+  const relatedSet = useMemo(() => {
     const set = new Set<string>();
-    const activeId = selectedBoneId;
-    if (showArticulations && activeId && BONE_BY_ID[activeId]) {
-      for (const a of BONE_BY_ID[activeId].articulations) set.add(a);
+    if (showRelated && selectedId && system.structureById[selectedId]) {
+      for (const r of system.structureById[selectedId].relatedIds) set.add(r);
     }
     return set;
-  }, [selectedBoneId, showArticulations]);
+  }, [showRelated, selectedId, system]);
 
-  // Apply material state whenever selection/visibility/mode/plane/theme changes
+  const revealBrainActive =
+    system.animation?.id === 'reveal-brain' && animationActive;
+
+  // Apply material state
   useEffect(() => {
-    const hasSelection = Boolean(selectedBoneId);
-    const hasQuizTarget = Boolean(quizHighlightBoneId);
+    const hasSelection = Boolean(selectedId);
+    const hasQuizTarget = Boolean(quizHighlightId);
     const hasTourHighlights = tourHighlightIds.size > 0;
-    const useGhostContext = displayMode === 'xray' || ((hasSelection || hasQuizTarget || hasTourHighlights) && displayMode === 'normal');
+    const useGhostContext =
+      displayMode === 'xray' ||
+      ((hasSelection || hasQuizTarget || hasTourHighlights) && displayMode === 'normal');
 
-    const boneTintFactor = darkTheme ? 1.0 : 0.93;
+    const tintFactor = darkTheme ? 1.0 : system.id === 'esqueletico' ? 0.93 : 0.97;
     const selectedColor = new THREE.Color(darkTheme ? '#e07259' : '#c2543e');
-    const articulateColor = new THREE.Color(darkTheme ? '#d4a03e' : '#b8862d');
+    const relatedColor = new THREE.Color(darkTheme ? '#d4a03e' : '#b8862d');
     const hoverColor = new THREE.Color(darkTheme ? '#e5957e' : '#d4745c');
     const tourColor = new THREE.Color(darkTheme ? '#d49048' : '#b87638');
     const correctColor = new THREE.Color('#2f7d64');
@@ -421,13 +515,14 @@ const SkeletonInner: React.FC<SkeletonSceneProps> = ({
 
     for (const m of metasRef.current) {
       const mat = m.material;
-      const isHidden = hiddenIds.has(m.boneId);
-      const isSelected = m.boneId === selectedBoneId;
-      const isQuizTarget = m.boneId === quizHighlightBoneId;
-      const isArticulating = articulatingSet.has(m.boneId);
-      const isTour = tourHighlightIds.has(m.boneId);
-      const isHovered = !suppressHover && m.boneId === hoveredBoneId;
-      const isFlash = quizFlash && quizFlash.boneId === m.boneId;
+      const id = m.structure.id;
+      const isHidden = hiddenIds.has(id) || (revealBrainActive && m.structure.animRole === 'left-cortex');
+      const isSelected = id === selectedId;
+      const isQuizTarget = id === quizHighlightId;
+      const isRelated = relatedSet.has(id);
+      const isTour = tourHighlightIds.has(id);
+      const isHovered = !suppressHover && id === hoveredId;
+      const isFlash = quizFlash && quizFlash.structureId === id;
 
       if (isHidden) {
         m.mesh.visible = false;
@@ -435,18 +530,16 @@ const SkeletonInner: React.FC<SkeletonSceneProps> = ({
       }
 
       if (displayMode === 'isolate' && (hasSelection || hasQuizTarget)) {
-        const keep = isSelected || isQuizTarget || (showArticulations && isArticulating);
+        const keep = isSelected || isQuizTarget || (showRelated && isRelated);
         m.mesh.visible = keep;
       } else {
         m.mesh.visible = true;
       }
 
-      // Clipping planes
       mat.clippingPlanes = cutPlaneActive ? [clipPlane] : [];
       mat.side = cutPlaneActive ? THREE.DoubleSide : THREE.FrontSide;
 
-      // Reset base color
-      const baseCol = m.baseColor.clone().multiplyScalar(boneTintFactor);
+      const baseCol = m.baseColor.clone().multiplyScalar(tintFactor);
       mat.emissive.set('#000000');
       mat.emissiveIntensity = 0;
 
@@ -465,28 +558,28 @@ const SkeletonInner: React.FC<SkeletonSceneProps> = ({
         mat.opacity = 1;
         mat.depthWrite = true;
       } else if (isSelected) {
-        mat.color.copy(baseCol).lerp(selectedColor, 0.58);
+        mat.color.copy(baseCol).lerp(selectedColor, system.id === 'esqueletico' ? 0.58 : 0.36);
         mat.emissive.copy(selectedColor);
-        mat.emissiveIntensity = darkTheme ? 0.3 : 0.22;
+        mat.emissiveIntensity = darkTheme ? 0.3 : 0.24;
         mat.transparent = false;
         mat.opacity = 1;
         mat.depthWrite = true;
-      } else if (isArticulating) {
-        mat.color.copy(baseCol).lerp(articulateColor, 0.54);
-        mat.emissive.copy(articulateColor);
+      } else if (isRelated) {
+        mat.color.copy(baseCol).lerp(relatedColor, 0.52);
+        mat.emissive.copy(relatedColor);
         mat.emissiveIntensity = darkTheme ? 0.24 : 0.16;
         mat.transparent = false;
         mat.opacity = 1;
         mat.depthWrite = true;
       } else if (isTour) {
-        mat.color.copy(baseCol).lerp(tourColor, 0.46);
+        mat.color.copy(baseCol).lerp(tourColor, 0.44);
         mat.emissive.copy(tourColor);
-        mat.emissiveIntensity = darkTheme ? 0.22 : 0.15;
+        mat.emissiveIntensity = darkTheme ? 0.22 : 0.16;
         mat.transparent = false;
         mat.opacity = 1;
         mat.depthWrite = true;
       } else if (isHovered && (!useGhostContext || displayMode === 'normal')) {
-        mat.color.copy(baseCol).lerp(hoverColor, 0.34);
+        mat.color.copy(baseCol).lerp(hoverColor, 0.3);
         mat.emissive.copy(hoverColor);
         mat.emissiveIntensity = darkTheme ? 0.16 : 0.12;
         mat.transparent = false;
@@ -495,12 +588,12 @@ const SkeletonInner: React.FC<SkeletonSceneProps> = ({
       } else if (displayMode === 'xray') {
         mat.color.copy(baseCol);
         mat.transparent = true;
-        mat.opacity = isHovered ? 0.48 : darkTheme ? 0.17 : 0.24;
+        mat.opacity = isHovered ? 0.48 : darkTheme ? 0.17 : 0.22;
         mat.depthWrite = false;
       } else if ((hasSelection || hasQuizTarget || hasTourHighlights) && displayMode === 'normal') {
         mat.color.copy(baseCol);
         mat.transparent = true;
-        mat.opacity = isHovered ? 0.52 : darkTheme ? 0.19 : 0.25;
+        mat.opacity = isHovered ? 0.52 : darkTheme ? 0.18 : 0.23;
         mat.depthWrite = false;
       } else {
         mat.color.copy(baseCol);
@@ -512,31 +605,32 @@ const SkeletonInner: React.FC<SkeletonSceneProps> = ({
       mat.needsUpdate = true;
     }
   }, [
-    sceneRoot,
-    selectedBoneId,
-    hoveredBoneId,
+    sceneWrapper,
+    system,
+    selectedId,
+    hoveredId,
     hiddenIds,
     displayMode,
-    showArticulations,
-    articulatingSet,
+    showRelated,
+    relatedSet,
     cutPlaneActive,
     clipPlane,
     darkTheme,
     suppressHover,
-    quizHighlightBoneId,
+    quizHighlightId,
     quizFlash,
     tourHighlightIds,
+    revealBrainActive,
   ]);
 
-  // Animation loop: camera lerp, explode view, breathing kinematics, quiz pulse
+  // Animation loop
   useFrame((_, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);
 
-    // Camera transition
     if (cameraGoalRef.current.active && controlsRef.current) {
-      const lerpAlpha = 1 - Math.exp(-dt * 6.5);
-      camera.position.lerp(cameraGoalRef.current.pos, lerpAlpha);
-      controlsRef.current.target.lerp(cameraGoalRef.current.target, lerpAlpha);
+      const alpha = 1 - Math.exp(-dt * 6.5);
+      camera.position.lerp(cameraGoalRef.current.pos, alpha);
+      controlsRef.current.target.lerp(cameraGoalRef.current.target, alpha);
       controlsRef.current.update();
       if (
         camera.position.distanceTo(cameraGoalRef.current.pos) < 0.015 &&
@@ -546,27 +640,47 @@ const SkeletonInner: React.FC<SkeletonSceneProps> = ({
       }
     }
 
-    // Smoothly interpolate explode factor
     currentExplodeRef.current = THREE.MathUtils.lerp(
       currentExplodeRef.current,
       explodeAmount,
       1 - Math.exp(-dt * 9)
     );
 
-    // Breathing phase (~14 breaths/min)
-    if (breathingActive) {
-      breathPhaseRef.current += dt * 1.45;
+    const animId = system.animation?.id;
+    if (animationActive && animId && animId !== 'reveal-brain') {
+      const speed = animId === 'heartbeat' ? 7.54 : animId === 'ventilation' ? 1.55 : 1.45;
+      animPhaseRef.current += dt * speed;
     } else {
-      breathPhaseRef.current = THREE.MathUtils.lerp(breathPhaseRef.current, 0, 1 - Math.exp(-dt * 5));
+      animPhaseRef.current = THREE.MathUtils.lerp(
+        animPhaseRef.current,
+        0,
+        1 - Math.exp(-dt * 5)
+      );
     }
-    const breathWave = breathingActive ? (Math.sin(breathPhaseRef.current) + 1) * 0.5 : 0;
 
-    // Pulse quiz target
-    if (quizHighlightBoneId) {
-      pulseRef.current += dt * 4.2;
-    }
+    if (quizHighlightId) pulseRef.current += dt * 4.2;
 
     const exp = currentExplodeRef.current;
+    const ph = animPhaseRef.current;
+
+    // Precompute physiological wave scalars
+    let breathWave = 0;
+    let atrialBeat = 0;
+    let ventBeat = 0;
+    let vesselPulse = 0;
+    let lungWave = 0;
+
+    if (animationActive && animId === 'breathing') {
+      breathWave = (Math.sin(ph) + 1) * 0.5;
+    } else if (animationActive && animId === 'heartbeat') {
+      // 72 bpm realistic biphasic cycle
+      const t = (ph / (Math.PI * 2)) % 1;
+      atrialBeat = t > 0.04 && t < 0.22 ? Math.sin(((t - 0.04) / 0.18) * Math.PI) : 0;
+      ventBeat = t > 0.18 && t < 0.48 ? Math.sin(((t - 0.18) / 0.3) * Math.PI) : 0;
+      vesselPulse = t > 0.24 && t < 0.6 ? Math.sin(((t - 0.24) / 0.36) * Math.PI) : 0;
+    } else if (animationActive && animId === 'ventilation') {
+      lungWave = (Math.sin(ph) + 1) * 0.5;
+    }
 
     for (const m of metasRef.current) {
       let dx = m.explodeDir.x * exp;
@@ -575,58 +689,78 @@ const SkeletonInner: React.FC<SkeletonSceneProps> = ({
       let rx = m.baseRot.x;
       let ry = m.baseRot.y;
       let rz = m.baseRot.z;
+      let sx = m.baseScale.x;
+      let sy = m.baseScale.y;
+      let sz = m.baseScale.z;
 
-      if (breathWave > 0.0005 && (m.isRib || m.isCostalCartilage || m.isSternum)) {
-        if (m.isSternum) {
-          // Pump-handle anterior/superior elevation
+      const role = m.structure.animRole;
+
+      if (breathWave > 0.0005 && (role === 'rib' || role === 'cartilage' || role === 'sternum')) {
+        if (role === 'sternum') {
           dy += breathWave * 0.035;
           dz += breathWave * 0.055;
         } else {
-          // Bucket-handle lateral widening + slight anterior/superior lift
           const ribFactor = Math.min(1, Math.max(0.25, m.ribIndex / 9));
           dx += m.sideSign * breathWave * 0.052 * ribFactor;
           dy += breathWave * 0.026 * (1.1 - ribFactor * 0.35);
-          dz += breathWave * 0.044 * (m.isCostalCartilage ? 1.15 : 0.72);
+          dz += breathWave * 0.044 * (role === 'cartilage' ? 1.15 : 0.72);
           rz += m.sideSign * breathWave * 0.045 * ribFactor;
         }
+      } else if (animId === 'heartbeat' && (atrialBeat > 0 || ventBeat > 0 || vesselPulse > 0)) {
+        if (role === 'atrium') {
+          const f = 1 - atrialBeat * 0.065;
+          sx *= f; sy *= f; sz *= f;
+        } else if (role === 'ventricle') {
+          const f = 1 - ventBeat * 0.075;
+          sx *= f; sy *= 1 - ventBeat * 0.05; sz *= f;
+        } else if (role === 'great-vessel') {
+          const f = 1 + vesselPulse * 0.025;
+          sx *= f; sz *= f;
+        }
+      } else if (lungWave > 0.0005 && role === 'lung-lobe') {
+        const f = 1 + lungWave * 0.055;
+        sx *= f;
+        sy *= 1 + lungWave * 0.045;
+        sz *= f;
       }
 
-      // Compute in local space directly from basePos + delta (skeleton root is identity scaled)
       m.mesh.position.set(m.basePos.x + dx, m.basePos.y + dy, m.basePos.z + dz);
       m.mesh.rotation.set(rx, ry, rz);
+      m.mesh.scale.set(sx, sy, sz);
 
-      if (quizHighlightBoneId && m.boneId === quizHighlightBoneId) {
-        m.material.emissiveIntensity = 0.32 + (Math.sin(pulseRef.current) + 1) * 0.32;
+      if (quizHighlightId && m.structure.id === quizHighlightId) {
+        m.material.emissiveIntensity = 0.28 + (Math.sin(pulseRef.current) + 1) * 0.3;
       }
     }
   });
 
-  // Visual plane helper position
+  // Visual cutting plane overlay
   const cutVisualTransform = useMemo(() => {
     if (cutPlane.axis === 'none') return null;
-    const range = CUT_RANGES[cutPlane.axis];
+    const range = boundsInfo.cutRanges[cutPlane.axis];
     const t = (cutPlane.position + 1) / 2;
     const coord = range.min + t * (range.max - range.min);
+    const sz = boundsInfo.planeSize;
     if (cutPlane.axis === 'sagital') {
       return {
-        position: [coord, 0, 0] as [number, number, number],
+        position: [coord, boundsInfo.center[1], 0] as [number, number, number],
         rotation: [0, Math.PI / 2, 0] as [number, number, number],
-        size: [2.2, 4.6] as [number, number],
+        size: [sz * 0.55, sz] as [number, number],
       };
     }
     if (cutPlane.axis === 'coronal') {
       return {
-        position: [0, 0, coord] as [number, number, number],
+        position: [0, boundsInfo.center[1], coord] as [number, number, number],
         rotation: [0, 0, 0] as [number, number, number],
-        size: [2.2, 4.6] as [number, number],
+        size: [sz * 0.65, sz] as [number, number],
       };
     }
     return {
       position: [0, coord, 0] as [number, number, number],
       rotation: [Math.PI / 2, 0, 0] as [number, number, number],
-      size: [2.2, 2.2] as [number, number],
+      size: [sz * 0.65, sz * 0.65] as [number, number],
     };
-  }, [cutPlane]);
+  }, [cutPlane, boundsInfo]);
 
   const handlePointerDown = (e: ThreeEvent<PointerEvent>) => {
     pointerDownPos.current = { x: e.clientX, y: e.clientY };
@@ -635,92 +769,74 @@ const SkeletonInner: React.FC<SkeletonSceneProps> = ({
   const handleClick = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation();
     const down = pointerDownPos.current;
-    if (down) {
-      const dist = Math.hypot(e.clientX - down.x, e.clientY - down.y);
-      if (dist > 6) return;
+    if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > (isMobile ? 10 : 6)) {
+      return;
     }
-    const boneId = e.object.userData?.boneId as string | undefined;
-    if (boneId && BONE_BY_ID[boneId] && e.object.visible) {
-      onSelectBone(boneId);
+    const id = e.object.userData?.structureId as string | undefined;
+    if (id && system.structureById[id] && e.object.visible) {
+      onSelect(id);
     }
   };
 
   const handlePointerMove = (e: ThreeEvent<PointerEvent>) => {
+    if (isMobile) return;
     e.stopPropagation();
-    const boneId = e.object.userData?.boneId as string | undefined;
-    if (boneId && BONE_BY_ID[boneId] && e.object.visible) {
+    const id = e.object.userData?.structureId as string | undefined;
+    if (id && system.structureById[id] && e.object.visible) {
       document.body.style.cursor = 'pointer';
-      if (!suppressHover) {
-        onHoverBone({ boneId, x: e.clientX, y: e.clientY });
-      }
+      if (!suppressHover) onHover({ structureId: id, x: e.clientX, y: e.clientY });
     }
   };
 
   const handlePointerOut = () => {
+    if (isMobile) return;
     document.body.style.cursor = 'auto';
-    onHoverBone(null);
+    onHover(null);
   };
 
   return (
     <>
-      {/* Warm sculptural 3-point museum lighting */}
-      <ambientLight intensity={darkTheme ? 0.42 : 0.68} color={darkTheme ? '#f5e8d6' : '#fffaf2'} />
-      <directionalLight
-        position={[4.5, 6.5, 5.5]}
-        intensity={darkTheme ? 1.75 : 1.55}
-        color="#fff4e2"
-      />
-      <directionalLight
-        position={[-5, 2.5, 3]}
-        intensity={darkTheme ? 0.52 : 0.65}
-        color={darkTheme ? '#9bb0c4' : '#ebe5dc'}
-      />
-      <directionalLight
-        position={[0, 3.5, -5.5]}
-        intensity={darkTheme ? 1.1 : 0.72}
-        color="#fde6c4"
-      />
+      <ambientLight intensity={darkTheme ? 0.44 : 0.7} color={darkTheme ? '#f5e8d6' : '#fffaf2'} />
+      <directionalLight position={[4.5, 6.5, 5.5]} intensity={darkTheme ? 1.75 : 1.55} color="#fff4e2" />
+      <directionalLight position={[-5, 2.5, 3]} intensity={darkTheme ? 0.54 : 0.66} color={darkTheme ? '#9bb0c4' : '#ebe5dc'} />
+      <directionalLight position={[0, 3.5, -5.5]} intensity={darkTheme ? 1.1 : 0.72} color="#fde6c4" />
       <directionalLight position={[0, -4, 3]} intensity={0.28} color="#c2b29f" />
 
-      <Environment resolution={256} frames={1}>
+      <Environment resolution={isMobile ? 128 : 256} frames={1}>
         <Lightformer form="ring" intensity={1.35} position={[0, 8, 2]} rotation={[Math.PI / 2, 0, 0]} scale={10} color="#fff7eb" />
         <Lightformer form="rect" intensity={1.75} position={[6, 2, 5]} rotation={[0, -Math.PI / 4, 0]} scale={[6, 8, 1]} color="#fde6c4" />
         <Lightformer form="rect" intensity={0.95} position={[-6, 1.5, -4]} rotation={[0, Math.PI * 0.75, 0]} scale={[6, 8, 1]} color="#efe5d5" />
       </Environment>
 
-      {/* Soft grounded studio shadow replacing the technical grid */}
-      <ContactShadows
-        position={[0, -2.06, 0]}
-        opacity={darkTheme ? 0.55 : 0.34}
-        scale={5.8}
-        blur={2.3}
-        far={3.2}
-        resolution={512}
-        color={darkTheme ? '#050403' : '#4a3d30'}
-      />
+      {/* Single-frame baked contact shadow for smooth 60fps on phones and laptops */}
+      {sceneWrapper && (
+        <ContactShadows
+          key={system.id}
+          frames={1}
+          position={[0, boundsInfo.floorY, 0]}
+          opacity={darkTheme ? 0.52 : 0.32}
+          scale={Math.max(4.4, system.canonicalSize * 1.45)}
+          blur={2.4}
+          far={system.canonicalSize * 0.85}
+          resolution={isMobile ? 256 : 512}
+          color={darkTheme ? '#050403' : '#4a3d30'}
+        />
+      )}
 
-      <group ref={rootGroupRef}>
-        {sceneRoot && (
-          <primitive
-            object={sceneRoot}
-            onPointerDown={handlePointerDown}
-            onClick={handleClick}
-            onPointerMove={handlePointerMove}
-            onPointerOut={handlePointerOut}
-          />
-        )}
-      </group>
+      {sceneWrapper && (
+        <primitive
+          object={sceneWrapper}
+          onPointerDown={handlePointerDown}
+          onClick={handleClick}
+          onPointerMove={handlePointerMove}
+          onPointerOut={handlePointerOut}
+        />
+      )}
 
       {cutVisualTransform && (
         <mesh position={cutVisualTransform.position} rotation={cutVisualTransform.rotation} renderOrder={2}>
           <planeGeometry args={cutVisualTransform.size} />
-          <meshBasicMaterial
-            color="#c2543e"
-            transparent
-            opacity={0.11}
-            side={THREE.DoubleSide}
-            depthWrite={false}
-          />
+          <meshBasicMaterial color="#c2543e" transparent opacity={0.11} side={THREE.DoubleSide} depthWrite={false} />
         </mesh>
       )}
 
@@ -729,8 +845,11 @@ const SkeletonInner: React.FC<SkeletonSceneProps> = ({
         makeDefault
         enableDamping
         dampingFactor={0.075}
-        minDistance={0.35}
-        maxDistance={11}
+        enablePan
+        rotateSpeed={isMobile ? 0.78 : 0.88}
+        zoomSpeed={isMobile ? 0.92 : 1.0}
+        minDistance={Math.max(0.35, system.canonicalSize * 0.22)}
+        maxDistance={Math.max(9, system.canonicalSize * 2.8)}
         onStart={() => {
           cameraGoalRef.current.active = false;
         }}
@@ -754,9 +873,9 @@ class WebGLErrorBoundary extends React.Component<
     if (this.state.hasError) {
       return (
         <div className="flex h-full w-full flex-col items-center justify-center p-8 text-center">
-          <p className="text-base font-semibold">El visor 3D no está disponible en este navegador.</p>
-          <p className="mt-2 max-w-md text-sm text-[var(--text-secondary)]">
-            Aún puedes explorar las fichas anatómicas completas desde el panel lateral y resolver los cuestionarios clínicos.
+          <p className="font-display text-2xl">El visor 3D no está disponible aquí.</p>
+          <p className="mt-2 max-w-md text-xs text-[var(--text-secondary)]">
+            Aún puedes explorar todas las láminas anatómicas desde el índice y resolver los cuestionarios clínicos.
           </p>
         </div>
       );
@@ -766,38 +885,49 @@ class WebGLErrorBoundary extends React.Component<
 }
 
 export interface Viewport3DProps {
-  selectedBoneId: string | null;
-  hoveredBoneId: string | null;
+  system: SystemDefinition;
+  selectedId: string | null;
+  hoveredId: string | null;
   hiddenIds: Set<string>;
   displayMode: DisplayMode;
-  showArticulations: boolean;
+  showRelated: boolean;
   explodeAmount: number;
   cutPlane: CutPlaneState;
-  breathingActive: boolean;
+  animationActive: boolean;
   darkTheme: boolean;
   suppressHover: boolean;
-  quizHighlightBoneId: string | null;
-  quizFlash: { boneId: string; correct: boolean } | null;
+  quizHighlightId: string | null;
+  quizFlash: { structureId: string; correct: boolean } | null;
   tourHighlightIds: Set<string>;
   activeCameraGoal: { position: [number, number, number]; target: [number, number, number]; nonce: number } | null;
-  focusBoneRequest: { boneId: string; nonce: number } | null;
-  activePreset: CameraPreset | null;
-  onSelectBone: (boneId: string) => void;
-  onHoverBone: (payload: HoverPayload | null) => void;
-  onClearHover?: () => void;
+  focusRequest: { structureId: string; nonce: number } | null;
+  onSelect: (structureId: string) => void;
+  onHover: (payload: HoverPayload | null) => void;
 }
 
 export const Viewport3D: React.FC<Viewport3DProps> = (props) => {
   const [loadPct, setLoadPct] = useState(0);
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== 'undefined'
+      ? window.matchMedia('(max-width: 768px), (pointer: coarse)').matches
+      : false
+  );
+
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 768px), (pointer: coarse)');
+    const sync = () => setIsMobile(mq.matches);
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
 
   return (
-    <div className="atelier-stage relative h-full w-full overflow-hidden">
+    <div className="atelier-stage relative h-full w-full touch-none select-none overflow-hidden">
       <WebGLErrorBoundary>
         <Canvas
-          camera={{ position: [0, 0.15, 6.2], fov: 38, near: 0.04, far: 60 }}
-          dpr={[1, 2]}
+          camera={{ position: props.system.cameraPresets[0].position, fov: 38, near: 0.04, far: 60 }}
+          dpr={isMobile ? [1, 1.5] : [1, 2]}
           gl={{
             antialias: true,
             localClippingEnabled: true,
@@ -806,37 +936,43 @@ export const Viewport3D: React.FC<Viewport3DProps> = (props) => {
             toneMappingExposure: 1.0,
           }}
         >
-          <SkeletonInner
-            selectedBoneId={props.selectedBoneId}
-            hoveredBoneId={props.hoveredBoneId}
+          <SystemSceneInner
+            system={props.system}
+            selectedId={props.selectedId}
+            hoveredId={props.hoveredId}
             hiddenIds={props.hiddenIds}
             displayMode={props.displayMode}
-            showArticulations={props.showArticulations}
+            showRelated={props.showRelated}
             explodeAmount={props.explodeAmount}
             cutPlane={props.cutPlane}
-            breathingActive={props.breathingActive}
+            animationActive={props.animationActive}
             darkTheme={props.darkTheme}
             suppressHover={props.suppressHover}
-            quizHighlightBoneId={props.quizHighlightBoneId}
+            isMobile={isMobile}
+            quizHighlightId={props.quizHighlightId}
             quizFlash={props.quizFlash}
             tourHighlightIds={props.tourHighlightIds}
             activeCameraGoal={props.activeCameraGoal}
-            focusBoneRequest={props.focusBoneRequest}
-            onSelectBone={props.onSelectBone}
-            onHoverBone={props.onHoverBone}
+            focusRequest={props.focusRequest}
+            onSelect={props.onSelect}
+            onHover={props.onHover}
             onLoadProgress={setLoadPct}
-            onLoadComplete={() => setLoaded(true)}
+            onLoadReady={() => setLoaded(true)}
             onLoadError={setLoadError}
+            onSceneStartLoad={() => {
+              setLoaded(false);
+              setLoadError(null);
+            }}
           />
         </Canvas>
       </WebGLErrorBoundary>
 
       {!loaded && !loadError && (
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center bg-[var(--bg-canvas)]/55 backdrop-blur-md">
-          <div className="animate-glass-pop cupertino-glass-strong w-68 rounded-[22px] p-5">
-            <div className="flex items-center justify-between text-xs font-semibold">
+          <div className="animate-glass-pop cupertino-glass-strong w-72 max-w-[85vw] rounded-[22px] p-5">
+            <div className="flex items-center justify-between gap-2 text-xs font-semibold">
               <span className="font-display text-lg text-[var(--text-primary)]">
-                Preparando lámina 3D…
+                Cargando {props.system.shortName}…
               </span>
               <span className="font-mono-code text-[var(--accent)]">{loadPct}%</span>
             </div>
@@ -847,7 +983,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = (props) => {
               />
             </div>
             <p className="mt-2.5 text-[11px] text-[var(--text-muted)]">
-              242 estructuras anatómicas · Atelier Anatómico
+              {props.system.structures.length} estructuras · Atelier Anatómico
             </p>
           </div>
         </div>

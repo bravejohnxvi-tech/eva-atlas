@@ -2,7 +2,7 @@
   "entities": {
     "BoneProgress": {
       "title": "Progreso de estudio por estructura",
-      "description": "Estado de aprendizaje y favorito de un usuario autenticado para una estructura ósea específica.",
+      "description": "Estado de aprendizaje y favorito de un usuario autenticado para una estructura anatómica en cualquiera de los 6 sistemas.",
       "type": "object",
       "properties": {
         "ownerId": {
@@ -12,19 +12,24 @@
         },
         "boneId": {
           "type": "string",
-          "description": "Identificador estable de la estructura en manifest.json.",
+          "description": "Identificador estable de la estructura anatómica.",
           "maxLength": 80,
           "pattern": "^[a-z0-9-]+$"
         },
         "region": {
           "type": "string",
-          "description": "Región anatómica a la que pertenece la estructura.",
+          "description": "Región o sistema anatómico al que pertenece la estructura.",
           "enum": [
             "craneo",
             "columna",
             "torax",
             "miembro-superior",
-            "pelvis-miembro-inferior"
+            "pelvis-miembro-inferior",
+            "muscular",
+            "corazon",
+            "vascular",
+            "encefalo",
+            "respiratorio"
           ]
         },
         "status": {
@@ -46,7 +51,7 @@
     },
     "StudyNote": {
       "title": "Apunte personal por estructura",
-      "description": "Notas privadas escritas por el estudiante para una estructura ósea específica.",
+      "description": "Notas privadas escritas por el estudiante para una estructura anatómica.",
       "type": "object",
       "properties": {
         "ownerId": {
@@ -56,13 +61,13 @@
         },
         "boneId": {
           "type": "string",
-          "description": "Identificador estable de la estructura ósea.",
+          "description": "Identificador estable de la estructura anatómica.",
           "maxLength": 80,
           "pattern": "^[a-z0-9-]+$"
         },
         "content": {
           "type": "string",
-          "description": "Texto del apunte personal del estudiante.",
+          "description": "Texto del apunte personal no vacío.",
           "maxLength": 2000
         },
         "updatedAt": {
@@ -90,21 +95,21 @@
         },
         "region": {
           "type": "string",
-          "description": "Alcance regional o filtro de repaso usado en el quiz.",
+          "description": "Alcance regional o sistema usado en el quiz.",
           "maxLength": 40,
           "pattern": "^[a-z-]+$"
         },
         "score": {
           "type": "integer",
-          "description": "Cantidad de respuestas correctas."
+          "description": "Cantidad de respuestas correctas (0 <= score <= total)."
         },
         "total": {
           "type": "integer",
-          "description": "Cantidad total de preguntas respondidas."
+          "description": "Cantidad total de preguntas respondidas (1..50)."
         },
         "missedBoneIds": {
           "type": "array",
-          "description": "Lista de IDs de huesos fallados en la sesión (máximo 50).",
+          "description": "Lista de IDs de estructuras falladas en la sesión (máximo 50, slugs ^[a-z0-9-]{1,80}$).",
           "items": {
             "type": "string",
             "maxLength": 80
@@ -122,11 +127,11 @@
   "firestore": {
     "/boneProgress/{progressId}": {
       "schema": "BoneProgress",
-      "description": "Progreso y favoritos por estructura ósea (ID determinista: {uid}__{boneId})."
+      "description": "Progreso y favoritos por estructura anatómica (ID determinista: {uid}__{boneId})."
     },
     "/studyNotes/{noteId}": {
       "schema": "StudyNote",
-      "description": "Apuntes personales privados por estructura ósea (ID determinista: {uid}__{boneId})."
+      "description": "Apuntes personales privados por estructura anatómica (ID determinista: {uid}__{boneId})."
     },
     "/quizAttempts/{attemptId}": {
       "schema": "QuizAttempt",

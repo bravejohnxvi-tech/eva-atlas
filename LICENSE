@@ -22,11 +22,18 @@ SOFTWARE.
 
 ---
 
-3D ANATOMICAL MODEL NOTICE (NOT COVERED BY MIT LICENSE)
+3D ANATOMICAL MODEL NOTICES (NOT COVERED BY MIT LICENSE)
 
-The file `public/models/skeleton.glb` (and its manifest `public/models/manifest.json`)
-is derived from BodyParts3D, © The Database Center for Life Science (DBCLS),
-licensed under Creative Commons Attribution-ShareAlike 2.1 Japan (CC BY-SA 2.1 JP):
-https://creativecommons.org/licenses/by-sa/2.1/jp/deed.en
+All GLB assets under `public/models/` are derived from BodyParts3D / Anatomography,
+© The Database Center for Life Science (DBCLS), optimized for web by OrganUI:
 
-See `public/models/ATTRIBUTION.md` for full provenance, DOI, and modification notice.
+- `skeleton.glb`, `muscles.glb`, `vessels.glb`, `lungs.glb`:
+  Creative Commons Attribution-ShareAlike 2.1 Japan (CC BY-SA 2.1 JP)
+  https://creativecommons.org/licenses/by-sa/2.1/jp/deed.en
+
+- `heart.glb`, `brain.glb`:
+  Creative Commons Attribution 4.0 International (CC BY 4.0)
+  https://creativecommons.org/licenses/by/4.0/
+
+See the individual `*-ATTRIBUTION.md` and `lungs-LICENSE.txt` files in
+`public/models/` for full provenance, DOI, and modification notices.

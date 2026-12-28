@@ -22,13 +22,14 @@ import {
   signInWithGoogle,
   signOutUser,
 } from '../lib/firebase';
-import type { BoneRegion, QuizMode } from '../data/skeletal/types';
+import type { FirestoreRegion } from '../data/anatomyTypes';
+import type { QuizMode } from '../data/skeletal/types';
 
 export type BoneStudyStatus = 'studying' | 'mastered';
 
 export interface BoneProgressRecord {
   boneId: string;
-  region: BoneRegion;
+  region: FirestoreRegion;
   status: BoneStudyStatus;
   bookmarked: boolean;
   updatedAtMs: number;
@@ -71,9 +72,9 @@ interface ProgressContextValue {
   missedBoneIdsSet: Set<string>;
   signIn: () => Promise<User | null>;
   logout: () => Promise<void>;
-  setBoneStatus: (boneId: string, region: BoneRegion, status: BoneStudyStatus) => Promise<boolean>;
+  setBoneStatus: (boneId: string, region: FirestoreRegion, status: BoneStudyStatus) => Promise<boolean>;
   clearBoneProgress: (boneId: string) => Promise<boolean>;
-  toggleBookmark: (boneId: string, region: BoneRegion) => Promise<boolean>;
+  toggleBookmark: (boneId: string, region: FirestoreRegion) => Promise<boolean>;
   saveStudyNote: (boneId: string, content: string) => Promise<boolean>;
   deleteStudyNote: (boneId: string) => Promise<boolean>;
   saveQuizAttempt: (params: {
@@ -94,6 +95,8 @@ function toMillis(val: unknown): number {
   }
   return Date.now();
 }
+
+const SLUG_REGEX = /^[a-z0-9-]{1,80}$/;
 
 export const ProgressProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
@@ -149,7 +152,7 @@ export const ProgressProvider: React.FC<{ children: React.ReactNode }> = ({ chil
             if (!boneId) return;
             next[boneId] = {
               boneId,
-              region: d.region as BoneRegion,
+              region: d.region as FirestoreRegion,
               status: d.status === 'mastered' ? 'mastered' : 'studying',
               bookmarked: Boolean(d.bookmarked),
               updatedAtMs: toMillis(d.updatedAt),
@@ -257,7 +260,7 @@ export const ProgressProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   }, []);
 
   const setBoneStatus = useCallback(
-    async (boneId: string, region: BoneRegion, status: BoneStudyStatus): Promise<boolean> => {
+    async (boneId: string, region: FirestoreRegion, status: BoneStudyStatus): Promise<boolean> => {
       const activeUser = await ensureUser();
       if (!activeUser) return false;
       const docId = `${activeUser.uid}__${boneId}`;
@@ -296,7 +299,7 @@ export const ProgressProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   );
 
   const toggleBookmark = useCallback(
-    async (boneId: string, region: BoneRegion): Promise<boolean> => {
+    async (boneId: string, region: FirestoreRegion): Promise<boolean> => {
       const activeUser = await ensureUser();
       if (!activeUser) return false;
       const docId = `${activeUser.uid}__${boneId}`;
@@ -373,10 +376,12 @@ export const ProgressProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }): Promise<boolean> => {
       const activeUser = await ensureUser();
       if (!activeUser) return false;
-      const safeTotal = Math.max(1, Math.round(params.total));
+      const safeTotal = Math.min(50, Math.max(1, Math.round(params.total)));
       const safeScore = Math.max(0, Math.min(safeTotal, Math.round(params.score)));
       const safeRegion = params.region.toLowerCase().replace(/[^a-z-]/g, '').slice(0, 40) || 'todo';
-      const uniqueMissed = Array.from(new Set(params.missedBoneIds)).slice(0, 50);
+      const uniqueMissed = Array.from(new Set(params.missedBoneIds))
+        .filter((id) => SLUG_REGEX.test(id))
+        .slice(0, 50);
       try {
         await addDoc(collection(db, 'quizAttempts'), {
           ownerId: activeUser.uid,

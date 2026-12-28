@@ -1,62 +1,40 @@
-export type AnatomicalSystemId =
-  | 'esqueletico'
-  | 'muscular'
-  | 'cardiovascular'
-  | 'nervioso'
-  | 'organos';
+import { SKELETAL_SYSTEM } from './skeletal/system';
+import { MUSCULAR_SYSTEM } from './muscular/system';
+import { HEART_SYSTEM } from './cardiovascular/heartSystem';
+import { VESSELS_SYSTEM } from './vascular/vesselsSystem';
+import { BRAIN_SYSTEM } from './nervous/brainSystem';
+import { LUNGS_SYSTEM } from './respiratory/lungsSystem';
+import {
+  searchStructures,
+  type AnatomyStructure,
+  type SystemDefinition,
+  type SystemId,
+} from './anatomyTypes';
 
-export interface AnatomicalSystemEntry {
-  id: AnatomicalSystemId;
-  name: string;
-  shortName: string;
-  description: string;
-  structureCount?: number;
-  modelUrl?: string;
-  comingSoon: boolean;
-  phase: string;
+export const SYSTEM_LIST: SystemDefinition[] = [
+  SKELETAL_SYSTEM,
+  MUSCULAR_SYSTEM,
+  HEART_SYSTEM,
+  VESSELS_SYSTEM,
+  BRAIN_SYSTEM,
+  LUNGS_SYSTEM,
+];
+
+export const SYSTEM_REGISTRY: Record<SystemId, SystemDefinition> = {
+  esqueletico: SKELETAL_SYSTEM,
+  muscular: MUSCULAR_SYSTEM,
+  corazon: HEART_SYSTEM,
+  vascular: VESSELS_SYSTEM,
+  encefalo: BRAIN_SYSTEM,
+  respiratorio: LUNGS_SYSTEM,
+};
+
+export const ALL_STRUCTURES: AnatomyStructure[] = SYSTEM_LIST.flatMap((s) => s.structures);
+
+export const TOTAL_STRUCTURE_COUNT = ALL_STRUCTURES.length;
+
+export function searchAllStructures(query: string, limit = 14): AnatomyStructure[] {
+  return searchStructures(query, ALL_STRUCTURES).slice(0, limit);
 }
 
-export const ANATOMICAL_SYSTEMS: AnatomicalSystemEntry[] = [
-  {
-    id: 'esqueletico',
-    name: 'Sistema Esquelético',
-    shortName: 'Esqueleto',
-    description: '242 estructuras óseas, cartílagos costales y discos intervertebrales con ficha clínica completa.',
-    structureCount: 242,
-    modelUrl: '/models/skeleton.glb',
-    comingSoon: false,
-    phase: 'Disponible',
-  },
-  {
-    id: 'muscular',
-    name: 'Sistema Muscular',
-    shortName: 'Músculos',
-    description: 'Capas superficiales y profundas con origen, inserción, acción biomecánica e inervación.',
-    comingSoon: true,
-    phase: 'Fase 2',
-  },
-  {
-    id: 'cardiovascular',
-    name: 'Sistema Cardiovascular',
-    shortName: 'Cardiovascular',
-    description: 'Corazón animado, grandes vasos, arco aórtico y circulación arterial y venosa por regiones.',
-    comingSoon: true,
-    phase: 'Fase 3',
-  },
-  {
-    id: 'nervioso',
-    name: 'Sistema Nervioso',
-    shortName: 'Nervioso',
-    description: 'Encéfalo, pares craneales, médula espinal y plexos braquial y lumbosacro.',
-    comingSoon: true,
-    phase: 'Fase 4',
-  },
-  {
-    id: 'organos',
-    name: 'Órganos y Vísceras',
-    shortName: 'Vísceras',
-    description: 'Aparato respiratorio, digestivo y genitourinario integrados por capas.',
-    comingSoon: true,
-    phase: 'Fase 5',
-  },
-];
+export type { SystemId, SystemDefinition, AnatomyStructure } from './anatomyTypes';

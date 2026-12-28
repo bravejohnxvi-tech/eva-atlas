@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Minimize2, PanelLeft } from 'lucide-react';
-import { BONE_BY_ID } from './data/skeletal/bones';
-import { CAMERA_PRESETS, GUIDED_TOUR } from './data/skeletal/quizAndTour';
-import type { CameraPreset, DisplayMode } from './data/skeletal/types';
+import { SYSTEM_REGISTRY, type SystemId } from './data/systems';
+import type { SystemCameraPreset } from './data/anatomyTypes';
+import type { DisplayMode } from './data/skeletal/types';
 import { ProgressProvider } from './context/ProgressContext';
 import { Header } from './components/Header';
 import { AnatomyTreeSidebar } from './components/AnatomyTreeSidebar';
@@ -14,42 +14,40 @@ import { AboutModal } from './components/AboutModal';
 
 const AtlasShell: React.FC = () => {
   const [darkTheme, setDarkTheme] = useState(false); // Atelier Marfil default
+  const [activeSystemId, setActiveSystemId] = useState<SystemId>('esqueletico');
+  const activeSystem = SYSTEM_REGISTRY[activeSystemId];
+
   const [mode, setMode] = useState<'study' | 'quiz'>('study');
-  const [selectedBoneId, setSelectedBoneId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [hoverPayload, setHoverPayload] = useState<HoverPayload | null>(null);
   const [hiddenIds, setHiddenIds] = useState<Set<string>>(() => new Set());
   const [displayMode, setDisplayMode] = useState<DisplayMode>('normal');
-  const [showArticulations, setShowArticulations] = useState(false);
+  const [showRelated, setShowRelated] = useState(false);
   const [explodeAmount, setExplodeAmount] = useState(0);
-  const [cutPlane, setCutPlane] = useState<CutPlaneState>({
-    axis: 'none',
-    position: 0,
-    flipped: false,
-  });
-  const [breathingActive, setBreathingActive] = useState(false);
+  const [cutPlane, setCutPlane] = useState<CutPlaneState>({ axis: 'none', position: 0, flipped: false });
+  const [animationActive, setAnimationActive] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [immersiveMode, setImmersiveMode] = useState(false);
   const [leftPanelOpen, setLeftPanelOpen] = useState(true);
   const [leftDrawerOpen, setLeftDrawerOpen] = useState(false);
   const [rightDrawerOpen, setRightDrawerOpen] = useState(false);
+  const [sheetExpanded, setSheetExpanded] = useState(false);
 
   const [tourIndex, setTourIndex] = useState<number | null>(null);
 
-  const [quizHighlightBoneId, setQuizHighlightBoneId] = useState<string | null>(null);
-  const [quizFlash, setQuizFlash] = useState<{ boneId: string; correct: boolean } | null>(null);
-  const [lastClickedBoneId, setLastClickedBoneId] = useState<{ boneId: string; nonce: number } | null>(null);
+  const [quizHighlightId, setQuizHighlightId] = useState<string | null>(null);
+  const [quizFlash, setQuizFlash] = useState<{ structureId: string; correct: boolean } | null>(null);
+  const [lastClicked, setLastClicked] = useState<{ structureId: string; nonce: number } | null>(null);
 
   const [activeCameraGoal, setActiveCameraGoal] = useState<{
     position: [number, number, number];
     target: [number, number, number];
     nonce: number;
   } | null>(null);
-  const [focusBoneRequest, setFocusBoneRequest] = useState<{
-    boneId: string;
-    nonce: number;
-  } | null>(null);
+  const [focusRequest, setFocusRequest] = useState<{ structureId: string; nonce: number } | null>(null);
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const pendingJumpRef = useRef<string | null>(null);
   const nonceRef = useRef(1);
 
   const nextNonce = () => {
@@ -63,40 +61,88 @@ const AtlasShell: React.FC = () => {
     if (meta) meta.setAttribute('content', darkTheme ? '#12100e' : '#f2ede4');
   }, [darkTheme]);
 
-  const handleSelectPreset = useCallback((preset: CameraPreset) => {
-    setActiveCameraGoal({
-      position: preset.position,
-      target: preset.target,
-      nonce: nextNonce(),
-    });
-  }, []);
-
-  const handleFocusBone = useCallback((boneId: string) => {
-    setFocusBoneRequest({ boneId, nonce: nextNonce() });
-  }, []);
-
-  const handleSelectBoneFrom3D = useCallback(
-    (boneId: string) => {
-      if (mode === 'quiz') {
-        setLastClickedBoneId({ boneId, nonce: nextNonce() });
-        return;
-      }
-      setSelectedBoneId(boneId);
-      if (!immersiveMode) {
-        setRightDrawerOpen(true);
-      }
-    },
-    [mode, immersiveMode]
-  );
-
-  const handleSelectBoneFromUI = useCallback(
-    (boneId: string) => {
-      setSelectedBoneId(boneId);
-      handleFocusBone(boneId);
+  // If jumped from global search across systems, apply selection after system switches
+  useEffect(() => {
+    if (pendingJumpRef.current && activeSystem.structureById[pendingJumpRef.current]) {
+      const target = pendingJumpRef.current;
+      pendingJumpRef.current = null;
+      setSelectedId(target);
       setRightDrawerOpen(true);
-    },
-    [handleFocusBone]
-  );
+      setSheetExpanded(false);
+      setTimeout(() => {
+        setFocusRequest({ structureId: target, nonce: nextNonce() });
+      }, 650);
+    }
+  }, [activeSystem]);
+
+  const resetViewState = useCallback((targetSystem = activeSystem) => {
+    setSelectedId(null);
+    setHiddenIds(new Set());
+    setDisplayMode('normal');
+    setShowRelated(false);
+    setExplodeAmount(0);
+    setCutPlane({ axis: 'none', position: 0, flipped: false });
+    setAnimationActive(false);
+    setTourIndex(null);
+    setQuizHighlightId(null);
+    setHoverPayload(null);
+    setSheetExpanded(false);
+    const preset = targetSystem.cameraPresets[0];
+    if (preset) {
+      setActiveCameraGoal({ position: preset.position, target: preset.target, nonce: nextNonce() });
+    }
+  }, [activeSystem]);
+
+  const handleChangeSystem = useCallback((nextId: SystemId) => {
+    if (nextId === activeSystemId) return;
+    const nextSys = SYSTEM_REGISTRY[nextId];
+    setActiveSystemId(nextId);
+    setMode('study');
+    setRightDrawerOpen(false);
+    setLeftDrawerOpen(false);
+    resetViewState(nextSys);
+  }, [activeSystemId, resetViewState]);
+
+  const handleJumpToStructure = useCallback((systemId: SystemId, structureId: string) => {
+    setMode('study');
+    setImmersiveMode(false);
+    if (systemId !== activeSystemId) {
+      pendingJumpRef.current = structureId;
+      handleChangeSystem(systemId);
+      return;
+    }
+    setSelectedId(structureId);
+    setFocusRequest({ structureId, nonce: nextNonce() });
+    setRightDrawerOpen(true);
+    setSheetExpanded(false);
+  }, [activeSystemId, handleChangeSystem]);
+
+  const handleSelectPreset = useCallback((preset: SystemCameraPreset) => {
+    setActiveCameraGoal({ position: preset.position, target: preset.target, nonce: nextNonce() });
+  }, []);
+
+  const handleFocus = useCallback((structureId: string) => {
+    setFocusRequest({ structureId, nonce: nextNonce() });
+  }, []);
+
+  const handleSelectFrom3D = useCallback((structureId: string) => {
+    if (mode === 'quiz') {
+      setLastClicked({ structureId, nonce: nextNonce() });
+      return;
+    }
+    setSelectedId(structureId);
+    if (!immersiveMode) {
+      setRightDrawerOpen(true);
+      setSheetExpanded(false);
+    }
+  }, [mode, immersiveMode]);
+
+  const handleSelectFromUI = useCallback((structureId: string) => {
+    setSelectedId(structureId);
+    handleFocus(structureId);
+    setRightDrawerOpen(true);
+    setSheetExpanded(false);
+  }, [handleFocus]);
 
   const handleToggleHideIds = useCallback((ids: string[], hide: boolean) => {
     setHiddenIds((prev) => {
@@ -109,196 +155,179 @@ const AtlasShell: React.FC = () => {
     });
   }, []);
 
-  const handleToggleHideBone = useCallback((boneId: string) => {
+  const handleToggleHide = useCallback((id: string) => {
     setHiddenIds((prev) => {
       const next = new Set(prev);
-      if (next.has(boneId)) next.delete(boneId);
-      else next.add(boneId);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
       return next;
     });
   }, []);
 
-  const handleResetAll = useCallback(() => {
-    setSelectedBoneId(null);
-    setHiddenIds(new Set());
-    setDisplayMode('normal');
-    setShowArticulations(false);
-    setExplodeAmount(0);
-    setCutPlane({ axis: 'none', position: 0, flipped: false });
-    setBreathingActive(false);
-    setTourIndex(null);
-    setQuizHighlightBoneId(null);
-    handleSelectPreset(CAMERA_PRESETS[0]);
-  }, [handleSelectPreset]);
+  const handleTourChange = useCallback((idx: number | null) => {
+    setTourIndex(idx);
+    if (idx === null) return;
+    const stop = activeSystem.guidedTour[idx];
+    if (!stop) return;
+    const preset = activeSystem.cameraPresets.find((p) => p.id === stop.presetId);
+    if (preset) handleSelectPreset(preset);
+  }, [activeSystem, handleSelectPreset]);
 
-  const handleTourChange = useCallback(
-    (idx: number | null) => {
-      setTourIndex(idx);
-      if (idx === null) return;
-      const stop = GUIDED_TOUR[idx];
-      const preset = CAMERA_PRESETS.find((p) => p.id === stop.presetId);
-      if (preset) handleSelectPreset(preset);
-    },
-    [handleSelectPreset]
-  );
-
-  const handleQuizFlash = useCallback((boneId: string, correct: boolean) => {
-    setQuizFlash({ boneId, correct });
+  const handleQuizFlash = useCallback((structureId: string, correct: boolean) => {
+    setQuizFlash({ structureId, correct });
     setTimeout(() => setQuizFlash(null), 900);
   }, []);
 
-  // Keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
       const inInput = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
-      if (e.key === '/' && !inInput) {
-        e.preventDefault();
-        setImmersiveMode(false);
-        setTimeout(() => searchInputRef.current?.focus(), 60);
-      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      if ((e.key === '/' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')) && !inInput) {
         e.preventDefault();
         setImmersiveMode(false);
         setTimeout(() => searchInputRef.current?.focus(), 60);
       } else if (e.key === 'Escape') {
         if (aboutOpen) setAboutOpen(false);
         else if (immersiveMode) setImmersiveMode(false);
-        else if (selectedBoneId) setSelectedBoneId(null);
+        else if (selectedId) setSelectedId(null);
       } else if (e.key.toLowerCase() === 'r' && !inInput && !e.metaKey && !e.ctrlKey) {
-        handleResetAll();
+        resetViewState(activeSystem);
       } else if (e.key.toLowerCase() === 'i' && !inInput && !e.metaKey && !e.ctrlKey) {
         setImmersiveMode((v) => !v);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [aboutOpen, immersiveMode, selectedBoneId, handleResetAll]);
+  }, [aboutOpen, immersiveMode, selectedId, activeSystem, resetViewState]);
 
   const tourHighlightIds = useMemo(() => {
-    if (tourIndex === null || mode === 'quiz') return new Set<string>();
-    return new Set(GUIDED_TOUR[tourIndex].highlightIds);
-  }, [tourIndex, mode]);
+    if (tourIndex === null || mode === 'quiz' || !activeSystem.guidedTour[tourIndex]) {
+      return new Set<string>();
+    }
+    return new Set(activeSystem.guidedTour[tourIndex].highlightIds);
+  }, [tourIndex, mode, activeSystem]);
 
-  const hoveredBone =
-    hoverPayload && mode !== 'quiz' ? BONE_BY_ID[hoverPayload.boneId] : null;
-
-  const selectedBone = selectedBoneId ? BONE_BY_ID[selectedBoneId] : null;
+  const hoveredItem = hoverPayload && mode !== 'quiz' ? activeSystem.structureById[hoverPayload.structureId] : null;
+  const selectedItem = selectedId ? activeSystem.structureById[selectedId] : null;
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
-      {/* Full-bleed 3D spatial canvas behind all floating glass islands */}
+      {/* Full-bleed 3D canvas */}
       <div className="absolute inset-0 h-full w-full">
         <Viewport3D
-          selectedBoneId={mode === 'study' ? selectedBoneId : null}
-          hoveredBoneId={hoverPayload?.boneId ?? null}
+          system={activeSystem}
+          selectedId={mode === 'study' ? selectedId : null}
+          hoveredId={hoverPayload?.structureId ?? null}
           hiddenIds={hiddenIds}
           displayMode={displayMode}
-          showArticulations={showArticulations}
+          showRelated={showRelated}
           explodeAmount={explodeAmount}
           cutPlane={cutPlane}
-          breathingActive={breathingActive}
+          animationActive={animationActive}
           darkTheme={darkTheme}
           suppressHover={mode === 'quiz'}
-          quizHighlightBoneId={mode === 'quiz' ? quizHighlightBoneId : null}
+          quizHighlightId={mode === 'quiz' ? quizHighlightId : null}
           quizFlash={quizFlash}
           tourHighlightIds={tourHighlightIds}
           activeCameraGoal={activeCameraGoal}
-          focusBoneRequest={focusBoneRequest}
-          activePreset={null}
-          onSelectBone={handleSelectBoneFrom3D}
-          onHoverBone={setHoverPayload}
+          focusRequest={focusRequest}
+          onSelect={handleSelectFrom3D}
+          onHover={setHoverPayload}
         />
       </div>
 
-      {/* Floating top navigation bar */}
+      {/* Floating Header */}
       <Header
+        activeSystem={activeSystem}
+        onChangeSystem={handleChangeSystem}
         mode={mode}
         onModeChange={(m) => {
           setMode(m);
           if (m === 'quiz') {
             setTourIndex(null);
-            setSelectedBoneId(null);
+            setSelectedId(null);
             setImmersiveMode(false);
             setRightDrawerOpen(true);
+            setSheetExpanded(false);
           } else {
-            setQuizHighlightBoneId(null);
+            setQuizHighlightId(null);
           }
         }}
         darkTheme={darkTheme}
         onToggleTheme={() => setDarkTheme((d) => !d)}
         onOpenAbout={() => setAboutOpen(true)}
-        onSelectBone={handleSelectBoneFromUI}
+        onJumpToStructure={handleJumpToStructure}
         leftPanelOpen={leftPanelOpen}
         onToggleLeftPanel={() => setLeftPanelOpen((o) => !o)}
         onToggleLeftDrawer={() => setLeftDrawerOpen((o) => !o)}
-        onToggleRightDrawer={() => setRightDrawerOpen((o) => !o)}
+        onToggleRightDrawer={() => {
+          setRightDrawerOpen((o) => !o);
+          setSheetExpanded(false);
+        }}
         immersiveMode={immersiveMode}
         onToggleImmersive={() => setImmersiveMode((v) => !v)}
         searchInputRef={searchInputRef}
       />
 
-      {/* Minimal pill to exit immersive mode */}
+      {/* Exit immersive chip */}
       {immersiveMode && (
         <button
           type="button"
           onClick={() => setImmersiveMode(false)}
-          className="animate-glass-pop cupertino-glass fixed right-4 top-4 z-40 flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent)]/50 hover:text-[var(--accent)]"
+          className="animate-glass-pop cupertino-glass fixed right-3.5 top-3.5 z-40 flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)]"
         >
           <Minimize2 className="h-3.5 w-3.5 text-[var(--accent)]" />
-          <span>Salir de modo inmersivo</span>
-          <kbd className="font-mono-code rounded border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[10px] text-[var(--text-muted)]">
-            I
-          </kbd>
+          <span>Salir inmersivo</span>
         </button>
       )}
 
-      {/* Subtle left edge chip to reopen index when collapsed on desktop */}
+      {/* Reopen left index tab when collapsed */}
       {!leftPanelOpen && !immersiveMode && (
         <button
           type="button"
           onClick={() => setLeftPanelOpen(true)}
-          className="animate-glass-pop cupertino-glass fixed left-3.5 top-[78px] z-20 hidden items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-medium text-[var(--text-secondary)] transition hover:text-[var(--accent)] lg:flex"
-          title="Mostrar índice anatómico"
+          className="animate-glass-pop cupertino-glass fixed left-3.5 top-[76px] z-20 hidden items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--accent)] lg:flex"
         >
           <PanelLeft className="h-3.5 w-3.5" />
           <span>Índice</span>
         </button>
       )}
 
-      {/* Subtle top-center selected bone / status chip */}
+      {/* Top-center status chip */}
       <div
-        className={`pointer-events-none fixed left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 transition-all duration-300 ${
-          immersiveMode ? 'top-4' : 'top-[78px]'
+        className={`pointer-events-none fixed left-1/2 z-20 flex max-w-[calc(100vw-28px)] -translate-x-1/2 items-center gap-2 transition-all duration-300 ${
+          immersiveMode ? 'top-3.5' : 'top-[72px] sm:top-[76px]'
         }`}
       >
-        {mode === 'study' && selectedBone && (
+        {mode === 'study' && selectedItem && (
           <button
             type="button"
             onClick={() => {
               if (immersiveMode) setImmersiveMode(false);
               setRightDrawerOpen(true);
             }}
-            className="animate-glass-pop cupertino-glass pointer-events-auto flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold text-[var(--text-primary)]"
+            className="animate-glass-pop cupertino-glass pointer-events-auto flex max-w-full items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold text-[var(--text-primary)]"
           >
-            <span className="h-2 w-2 rounded-full bg-[var(--accent)]" />
-            <span className="font-display text-[17px] leading-none">{selectedBone.spanishName}</span>
-            <span className="font-serif-editorial hidden text-[11px] italic text-[var(--text-muted)] sm:inline">
-              {selectedBone.latinName}
+            <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: selectedItem.regionColor }} />
+            <span className="font-display truncate text-[17px] leading-none">{selectedItem.spanishName}</span>
+            <span className="font-serif-editorial hidden truncate text-[11px] italic text-[var(--text-muted)] sm:inline">
+              {selectedItem.latinName}
             </span>
           </button>
         )}
-        {breathingActive && (
-          <span className="animate-glass-pop cupertino-glass rounded-full border-[var(--accent-emerald)]/35 px-3 py-1 text-[11px] font-semibold text-[var(--accent-emerald)]">
-            Respiración costal activa
+        {animationActive && activeSystem.animation && (
+          <span className="animate-glass-pop cupertino-glass shrink-0 rounded-full border-[var(--accent-emerald)]/35 px-3 py-1 text-[10.5px] font-semibold text-[var(--accent-emerald)]">
+            {activeSystem.animation.activeLabel}
           </span>
         )}
       </div>
 
-      {/* Floating left anatomy tree island */}
+      {/* Left Anatomy Tree */}
       <AnatomyTreeSidebar
-        selectedBoneId={selectedBoneId}
+        system={activeSystem}
+        selectedId={selectedId}
         hiddenIds={hiddenIds}
-        onSelectBone={handleSelectBoneFromUI}
+        onSelect={handleSelectFromUI}
         onToggleHideIds={handleToggleHideIds}
         onRestoreAllVisibility={() => setHiddenIds(new Set())}
         desktopVisible={leftPanelOpen && !immersiveMode}
@@ -306,82 +335,89 @@ const AtlasShell: React.FC = () => {
         onCloseMobile={() => setLeftDrawerOpen(false)}
       />
 
-      {/* Floating right inspector / quiz island */}
+      {/* Right Inspector / Quiz Panel (Bottom Sheet on phones!) */}
       {mode === 'quiz' ? (
         <QuizPanel
-          onFocusBone={handleFocusBone}
-          onHighlightTarget={setQuizHighlightBoneId}
-          onFlashBone={handleQuizFlash}
-          lastClickedBoneId={lastClickedBoneId}
+          system={activeSystem}
+          onFocus={handleFocus}
+          onHighlightTarget={setQuizHighlightId}
+          onFlash={handleQuizFlash}
+          lastClicked={lastClicked}
           onExitQuiz={() => {
             setMode('study');
-            setQuizHighlightBoneId(null);
+            setQuizHighlightId(null);
+            setRightDrawerOpen(false);
           }}
           desktopVisible={!immersiveMode}
           mobileOpen={rightDrawerOpen}
+          sheetExpanded={sheetExpanded}
+          onToggleSheetExpanded={() => setSheetExpanded((v) => !v)}
           onCloseMobile={() => setRightDrawerOpen(false)}
         />
       ) : (
         <BoneInspector
-          selectedBoneId={selectedBoneId}
+          system={activeSystem}
+          selectedId={selectedId}
           hiddenIds={hiddenIds}
           isIsolated={displayMode === 'isolate'}
-          showArticulations={showArticulations}
+          showRelated={showRelated}
           tourIndex={tourIndex}
           desktopVisible={!immersiveMode}
           onStartTour={() => handleTourChange(0)}
           onChangeTourIndex={handleTourChange}
-          onSelectBone={handleSelectBoneFromUI}
-          onDeselect={() => setSelectedBoneId(null)}
-          onFocusBone={handleFocusBone}
-          onToggleIsolate={() =>
-            setDisplayMode((m) => (m === 'isolate' ? 'normal' : 'isolate'))
-          }
-          onToggleArticulations={() => setShowArticulations((v) => !v)}
-          onToggleHideBone={handleToggleHideBone}
+          onSelect={handleSelectFromUI}
+          onDeselect={() => {
+            setSelectedId(null);
+            setRightDrawerOpen(false);
+          }}
+          onFocus={handleFocus}
+          onToggleIsolate={() => setDisplayMode((m) => (m === 'isolate' ? 'normal' : 'isolate'))}
+          onToggleRelated={() => setShowRelated((v) => !v)}
+          onToggleHide={handleToggleHide}
           onStartQuizMode={() => {
             setMode('quiz');
-            setSelectedBoneId(null);
+            setSelectedId(null);
             setTourIndex(null);
             setImmersiveMode(false);
             setRightDrawerOpen(true);
+            setSheetExpanded(false);
           }}
           mobileOpen={rightDrawerOpen}
+          sheetExpanded={sheetExpanded}
+          onToggleSheetExpanded={() => setSheetExpanded((v) => !v)}
           onCloseMobile={() => setRightDrawerOpen(false)}
         />
       )}
 
-      {/* Floating bottom capsule dock */}
+      {/* Floating Bottom Toolbar (hidden on phones when Bottom Sheet is visible) */}
       <ViewportToolbar
+        system={activeSystem}
         displayMode={displayMode}
         onChangeDisplayMode={setDisplayMode}
-        showArticulations={showArticulations}
-        onToggleArticulations={() => setShowArticulations((v) => !v)}
+        showRelated={showRelated}
+        onToggleRelated={() => setShowRelated((v) => !v)}
         explodeAmount={explodeAmount}
         onChangeExplode={setExplodeAmount}
         cutPlane={cutPlane}
         onChangeCutPlane={setCutPlane}
-        breathingActive={breathingActive}
-        onToggleBreathing={() => setBreathingActive((v) => !v)}
+        animationActive={animationActive}
+        onToggleAnimation={() => setAnimationActive((v) => !v)}
         onSelectPreset={handleSelectPreset}
-        onResetAll={handleResetAll}
+        onResetAll={() => resetViewState(activeSystem)}
+        hiddenOnMobile={rightDrawerOpen}
       />
 
-      {/* Hover glass tooltip (disabled in quiz mode) */}
-      {hoveredBone && hoverPayload && (
+      {/* Desktop Hover Tooltip */}
+      {hoveredItem && hoverPayload && (
         <div
-          className="cupertino-glass-strong pointer-events-none fixed z-50 rounded-xl px-3 py-1.5"
+          className="cupertino-glass-strong pointer-events-none fixed z-50 hidden rounded-xl px-3 py-1.5 md:block"
           style={{
-            left: Math.min(window.innerWidth - 230, hoverPayload.x + 14),
+            left: Math.min(window.innerWidth - 240, hoverPayload.x + 14),
             top: Math.max(12, hoverPayload.y - 44),
           }}
         >
-          <p className="text-xs font-semibold text-[var(--text-primary)]">
-            {hoveredBone.spanishName}
-          </p>
-          <p className="font-serif-editorial text-[10px] italic text-[var(--text-muted)]">
-            {hoveredBone.latinName}
-          </p>
+          <p className="text-xs font-semibold text-[var(--text-primary)]">{hoveredItem.spanishName}</p>
+          <p className="font-serif-editorial text-[10px] italic text-[var(--text-muted)]">{hoveredItem.latinName}</p>
         </div>
       )}
 

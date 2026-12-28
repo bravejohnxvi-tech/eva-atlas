@@ -1,5 +1,6 @@
 import React from 'react';
 import { X, Heart, ExternalLink, ShieldAlert } from 'lucide-react';
+import { SYSTEM_LIST, TOTAL_STRUCTURE_COUNT } from '../data/systems';
 
 interface AboutModalProps {
   open: boolean;
@@ -11,7 +12,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({ open, onClose }) => {
 
   return (
     <div className="animate-fade-soft fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4 backdrop-blur-sm">
-      <div className="animate-glass-pop cupertino-glass-strong custom-scroll max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-[26px] p-6">
+      <div className="animate-glass-pop cupertino-glass-strong custom-scroll max-h-[88dvh] w-full max-w-xl overflow-y-auto rounded-[26px] p-5 sm:p-6">
         <div className="flex items-start justify-between gap-3">
           <div>
             <div className="inline-flex items-center gap-1.5 rounded-full border border-[var(--accent)]/25 bg-[var(--accent-soft)] px-2.5 py-0.5 text-[10px] font-semibold text-[var(--accent)]">
@@ -22,8 +23,8 @@ export const AboutModal: React.FC<AboutModalProps> = ({ open, onClose }) => {
               EVA Atlas
             </h2>
             <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
-              Creado especialmente para <strong>Eva</strong> en su camino por la medicina, y
-              compartido de forma abierta para estudiantes de 1.º y 2.º año.
+              Creado especialmente para <strong>Eva</strong> en su camino por la medicina. Incluye{' '}
+              <strong>{SYSTEM_LIST.length} sistemas 3D interactivos</strong> ({TOTAL_STRUCTURE_COUNT} estructuras).
             </p>
           </div>
           <button
@@ -36,82 +37,56 @@ export const AboutModal: React.FC<AboutModalProps> = ({ open, onClose }) => {
           </button>
         </div>
 
-        <div className="mt-5 space-y-3.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+        <div className="mt-5 space-y-3 text-xs leading-relaxed text-[var(--text-secondary)]">
           <div className="cupertino-card rounded-[18px] p-4">
-            <h3 className="text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--text-primary)]">
-              Atribución del modelo 3D
+            <h3 className="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--text-primary)]">
+              Atribución de modelos 3D (BodyParts3D / OrganUI)
             </h3>
-            <p className="mt-2">
-              El modelo anatómico del sistema esquelético (242 estructuras) deriva de{' '}
-              <strong>BodyParts3D 3.0</strong>, © The Database Center for Life Science (DBCLS),
-              licenciado bajo{' '}
-              <a
-                href="https://creativecommons.org/licenses/by-sa/2.1/jp/deed.en"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-0.5 font-medium text-[var(--accent)] hover:underline"
-              >
-                CC BY-SA 2.1 Japan
-                <ExternalLink className="h-3 w-3" />
-              </a>
-              .
+            <p className="mt-1.5 text-[11px]">
+              Código fuente original bajo licencia <strong>MIT</strong>. Los modelos anatómicos se comparten bajo sus licencias Creative Commons originales:
             </p>
-            <p className="mt-1.5">
-              La optimización web y compresión de la malla provienen del proyecto abierto{' '}
-              <a
-                href="https://github.com/organui/skeleton-3d"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-0.5 font-medium text-[var(--accent)] hover:underline"
-              >
-                organui/skeleton-3d
-                <ExternalLink className="h-3 w-3" />
-              </a>
-              . El archivo adaptado <code>skeleton.glb</code> conserva la licencia CC BY-SA 2.1 JP,
-              mientras el código fuente original de EVA Atlas se publica bajo licencia{' '}
-              <strong>MIT</strong>.
-            </p>
+            <div className="mt-2.5 space-y-2">
+              {SYSTEM_LIST.map((sys) => (
+                <div key={sys.id} className="rounded-xl bg-[var(--bg-subtle)] px-3 py-2 text-[11px]">
+                  <div className="flex flex-wrap items-center justify-between gap-1">
+                    <span className="font-semibold text-[var(--text-primary)]">{sys.name} ({sys.structures.length})</span>
+                    <a
+                      href={sys.attribution.licenseUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-0.5 font-medium text-[var(--accent)] hover:underline"
+                    >
+                      {sys.attribution.licenseName}
+                      <ExternalLink className="h-2.5 w-2.5" />
+                    </a>
+                  </div>
+                  <p className="mt-0.5 text-[10.5px] text-[var(--text-muted)]">
+                    {sys.attribution.datasetLabel} ·{' '}
+                    <a href={sys.attribution.repoUrl} target="_blank" rel="noopener noreferrer" className="underline">
+                      Repositorio fuente
+                    </a>
+                  </p>
+                </div>
+              ))}
+            </div>
           </div>
 
           <div className="cupertino-card rounded-[18px] p-4">
-            <h3 className="text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--text-primary)]">
-              Atajos de teclado
+            <h3 className="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--text-primary)]">
+              Atajos de teclado y gestos
             </h3>
             <ul className="mt-2.5 grid grid-cols-2 gap-2 text-[11px]">
-              <li>
-                <kbd className="font-mono-code rounded-md border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[10px]">
-                  /
-                </kbd>{' '}
-                Buscar hueso
-              </li>
-              <li>
-                <kbd className="font-mono-code rounded-md border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[10px]">
-                  I
-                </kbd>{' '}
-                Modo inmersivo
-              </li>
-              <li>
-                <kbd className="font-mono-code rounded-md border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[10px]">
-                  R
-                </kbd>{' '}
-                Restablecer vista
-              </li>
-              <li>
-                <kbd className="font-mono-code rounded-md border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[10px]">
-                  Esc
-                </kbd>{' '}
-                Salir / deseleccionar
-              </li>
+              <li><kbd className="font-mono-code rounded border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[10px]">/</kbd> Buscar en todo el atlas</li>
+              <li><kbd className="font-mono-code rounded border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[10px]">I</kbd> Modo inmersivo</li>
+              <li><kbd className="font-mono-code rounded border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[10px]">R</kbd> Restablecer vista</li>
+              <li><kbd className="font-mono-code rounded border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[10px]">Pellizcar</kbd> Zoom táctil</li>
             </ul>
           </div>
 
           <div className="flex items-start gap-2.5 rounded-[18px] border border-[var(--accent-gold)]/30 bg-[var(--accent-gold-soft)] p-3.5">
             <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-gold)]" />
             <p className="text-[11px] text-[var(--text-primary)]">
-              <strong>Nota académica:</strong> Esta es una herramienta educativa de apoyo. No
-              reemplaza libros de referencia (Latarjet, Moore, Rouvière, Netter) ni posee uso
-              diagnóstico o clínico. El modelo base no incluye cóccix, dientes ni huesecillos del
-              oído.
+              <strong>Nota académica:</strong> Herramienta educativa de apoyo. No sustituye bibliografía oficial (Latarjet, Moore, Rouvière, Netter) ni posee fines diagnósticos.
             </p>
           </div>
         </div>
@@ -119,7 +94,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({ open, onClose }) => {
         <button
           type="button"
           onClick={onClose}
-          className="mt-5 w-full rounded-full bg-[var(--accent)] py-2.5 text-xs font-semibold text-[var(--accent-ink)] shadow-sm transition hover:brightness-110"
+          className="mt-5 w-full rounded-full bg-[var(--accent)] py-2.5 text-xs font-semibold text-[var(--accent-ink)]"
         >
           Volver al Atlas
         </button>

@@ -423,7 +423,8 @@ const SystemSceneInner: React.FC<InnerProps> = ({
       target: new THREE.Vector3(...activeCameraGoal.target),
       active: true,
     };
-  }, [activeCameraGoal]);
+    invalidate();
+  }, [activeCameraGoal, invalidate]);
 
   // Focus single structure (union Box3 across all matching meshes)
   useEffect(() => {
@@ -454,13 +455,15 @@ const SystemSceneInner: React.FC<InnerProps> = ({
       target: center,
       active: true,
     };
-  }, [focusRequest, isMobile]);
+    invalidate();
+  }, [focusRequest, isMobile, invalidate]);
 
   // Cutting plane math
   const cutPlaneActive = cutPlane.axis !== 'none';
   useEffect(() => {
     if (cutPlane.axis === 'none') {
       clipPlane.set(new THREE.Vector3(0, -1, 0), 100);
+      invalidate();
       return;
     }
     const range = boundsInfo.cutRanges[cutPlane.axis];
@@ -474,7 +477,12 @@ const SystemSceneInner: React.FC<InnerProps> = ({
     } else {
       clipPlane.set(new THREE.Vector3(0, sign, 0), -sign * coord);
     }
-  }, [cutPlane, clipPlane, boundsInfo]);
+    invalidate();
+  }, [cutPlane, clipPlane, boundsInfo, invalidate]);
+
+  useEffect(() => {
+    invalidate();
+  }, [explodeAmount, invalidate]);
 
   const relatedSet = useMemo(() => {
     const set = new Set<string>();

@@ -1,0 +1,6 @@
+{
+  "projects": {
+    "default": "xerotic-gist-qtpdm",
+    "production": "xerotic-gist-qtpdm"
+  }
+}

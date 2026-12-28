@@ -1,0 +1,198 @@
+rules_version = '2';
+
+// Assumed Data Model (matches firebase-blueprint.json):
+//
+// 1. Collection /boneProgress/{progressId}
+//    - Document ID: deterministic "{uid}__{boneId}"
+//    - ownerId: string (required, immutable, == request.auth.uid, size <= 128)
+//    - boneId: string (required, immutable, pattern ^[a-z0-9-]+$, size 1..80)
+//    - region: string (required, enum: craneo | columna | torax | miembro-superior | pelvis-miembro-inferior)
+//    - status: string (required, enum: studying | mastered)
+//    - bookmarked: bool (required)
+//    - updatedAt: timestamp (required, == request.time)
+//
+// 2. Collection /studyNotes/{noteId}
+//    - Document ID: deterministic "{uid}__{boneId}"
+//    - ownerId: string (required, immutable, == request.auth.uid, size <= 128)
+//    - boneId: string (required, immutable, pattern ^[a-z0-9-]+$, size 1..80)
+//    - content: string (required, size 1..2000)
+//    - updatedAt: timestamp (required, == request.time)
+//
+// 3. Collection /quizAttempts/{attemptId}
+//    - Document ID: auto-generated
+//    - ownerId: string (required, immutable, == request.auth.uid, size <= 128)
+//    - mode: string (required, enum: identificar-3d | opcion-multiple | clinico)
+//    - region: string (required, pattern ^[a-z-]+$, size 1..40)
+//    - score: int (required, 0 <= score <= total)
+//    - total: int (required, 1 <= total <= 50)
+//    - missedBoneIds: list<string> (required, size <= 50)
+//    - createdAt: timestamp (required, == request.time)
+//
+// Access Matrix:
+// - /boneProgress/{progressId}:
+//     get, list, delete: owner only (resource.data.ownerId == request.auth.uid)
+//     create: authenticated owner (ownerId == request.auth.uid, ID == uid + '__' + boneId, valid schema)
+//     update: authenticated owner (immutable ownerId & boneId, ID == uid + '__' + boneId, valid schema)
+// - /studyNotes/{noteId}:
+//     get, list, delete: owner only (resource.data.ownerId == request.auth.uid)
+//     create: authenticated owner (ownerId == request.auth.uid, ID == uid + '__' + boneId, valid schema)
+//     update: authenticated owner (immutable ownerId & boneId, ID == uid + '__' + boneId, valid schema)
+// - /quizAttempts/{attemptId}:
+//     get, list, delete: owner only (resource.data.ownerId == request.auth.uid)
+//     create: authenticated owner (ownerId == request.auth.uid, valid schema)
+//     update: denied (append-only quiz history)
+// - All other paths: denied by default.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidBoneId(boneId) {
+      return boneId is string
+        && boneId.size() >= 1
+        && boneId.size() <= 80
+        && boneId.matches("^[a-z0-9-]+$");
+    }
+
+    function isValidRegion(region) {
+      return region in [
+        'craneo',
+        'columna',
+        'torax',
+        'miembro-superior',
+        'pelvis-miembro-inferior'
+      ];
+    }
+
+    function isValidQuizRegion(region) {
+      return region is string
+        && region.size() >= 1
+        && region.size() <= 40
+        && region.matches("^[a-z-]+$");
+    }
+
+    function isValidQuizMode(mode) {
+      return mode in ['identificar-3d', 'opcion-multiple', 'clinico'];
+    }
+
+    function isValidBoneProgress(data) {
+      return hasRequiredFields(['ownerId', 'boneId', 'region', 'status', 'bookmarked', 'updatedAt'])
+        && hasOnlyAllowedFields(['ownerId', 'boneId', 'region', 'status', 'bookmarked', 'updatedAt'])
+        && data.ownerId is string
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && isValidBoneId(data.boneId)
+        && isValidRegion(data.region)
+        && data.status in ['studying', 'mastered']
+        && data.bookmarked is bool
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidStudyNote(data) {
+      return hasRequiredFields(['ownerId', 'boneId', 'content', 'updatedAt'])
+        && hasOnlyAllowedFields(['ownerId', 'boneId', 'content', 'updatedAt'])
+        && data.ownerId is string
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && isValidBoneId(data.boneId)
+        && data.content is string
+        && data.content.size() >= 1
+        && data.content.size() <= 2000
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidQuizAttempt(data) {
+      return hasRequiredFields(['ownerId', 'mode', 'region', 'score', 'total', 'missedBoneIds', 'createdAt'])
+        && hasOnlyAllowedFields(['ownerId', 'mode', 'region', 'score', 'total', 'missedBoneIds', 'createdAt'])
+        && data.ownerId is string
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && isValidQuizMode(data.mode)
+        && isValidQuizRegion(data.region)
+        && data.total is int
+        && data.total >= 1
+        && data.total <= 50
+        && data.score is int
+        && data.score >= 0
+        && data.score <= data.total
+        && data.missedBoneIds is list
+        && data.missedBoneIds.size() <= 50
+        && data.createdAt is timestamp
+        && data.createdAt == request.time;
+    }
+
+    match /boneProgress/{progressId} {
+      allow get, list: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidBoneProgress(request.resource.data)
+        && progressId == request.auth.uid + '__' + request.resource.data.boneId;
+
+      allow update: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid
+        && request.resource.data.ownerId == request.auth.uid
+        && areImmutableFieldsUnchanged(['ownerId', 'boneId'])
+        && isValidBoneProgress(request.resource.data)
+        && progressId == request.auth.uid + '__' + request.resource.data.boneId;
+
+      allow delete: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /studyNotes/{noteId} {
+      allow get, list: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidStudyNote(request.resource.data)
+        && noteId == request.auth.uid + '__' + request.resource.data.boneId;
+
+      allow update: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid
+        && request.resource.data.ownerId == request.auth.uid
+        && areImmutableFieldsUnchanged(['ownerId', 'boneId'])
+        && isValidStudyNote(request.resource.data)
+        && noteId == request.auth.uid + '__' + request.resource.data.boneId;
+
+      allow delete: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /quizAttempts/{attemptId} {
+      allow get, list: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidQuizAttempt(request.resource.data);
+
+      allow update: if false;
+
+      allow delete: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

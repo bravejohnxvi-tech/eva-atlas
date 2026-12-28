@@ -1,0 +1,24 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+.DS_Store
+*.tsbuildinfo
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.cache/
+coverage/
+
+# Local workspace / system dotfiles (do not commit from home directory)
+.android/
+.bash_logout
+.bashrc
+.bun/
+.config/
+.gemini/
+.gradle/
+.npm/
+.profile

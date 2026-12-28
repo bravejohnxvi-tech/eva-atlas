@@ -1,0 +1,42 @@
+{
+  "name": "eva-atlas",
+  "version": "1.0.0",
+  "description": "Atlas anatómico 3D interactivo y open source dedicado a Eva — Sistema Esquelético para estudiantes de 1.º y 2.º año de medicina.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "start": "node server.js",
+    "typecheck": "tsc --noEmit",
+    "lint:rules": "eslint firestore.rules"
+  },
+  "dependencies": {
+    "compression": "^1.7.5",
+    "express": "^4.21.2"
+  },
+  "devDependencies": {
+    "@firebase/eslint-plugin-security-rules": "0.0.2",
+    "@react-three/drei": "^10.0.0",
+    "@react-three/fiber": "^9.0.0",
+    "@tailwindcss/vite": "^4.0.0",
+    "@types/compression": "^1.7.5",
+    "@types/express": "^5.0.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@types/three": "^0.172.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "eslint": "^9.0.0",
+    "firebase": "^11.3.0",
+    "lucide-react": "^0.475.0",
+    "meshoptimizer": "^0.22.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "tailwindcss": "^4.0.0",
+    "three": "^0.172.0",
+    "typescript": "^5.7.3",
+    "vite": "^6.1.0"
+  },
+  "license": "MIT"
+}

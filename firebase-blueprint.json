@@ -1,0 +1,136 @@
+{
+  "entities": {
+    "BoneProgress": {
+      "title": "Progreso de estudio por estructura",
+      "description": "Estado de aprendizaje y favorito de un usuario autenticado para una estructura ósea específica.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID del propietario del registro.",
+          "maxLength": 128
+        },
+        "boneId": {
+          "type": "string",
+          "description": "Identificador estable de la estructura en manifest.json.",
+          "maxLength": 80,
+          "pattern": "^[a-z0-9-]+$"
+        },
+        "region": {
+          "type": "string",
+          "description": "Región anatómica a la que pertenece la estructura.",
+          "enum": [
+            "craneo",
+            "columna",
+            "torax",
+            "miembro-superior",
+            "pelvis-miembro-inferior"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "description": "Estado de dominio de la estructura.",
+          "enum": ["studying", "mastered"]
+        },
+        "bookmarked": {
+          "type": "boolean",
+          "description": "Indica si el usuario marcó la estructura como favorita."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca temporal de última actualización (Timestamp en Firestore)."
+        }
+      },
+      "required": ["ownerId", "boneId", "region", "status", "bookmarked", "updatedAt"]
+    },
+    "StudyNote": {
+      "title": "Apunte personal por estructura",
+      "description": "Notas privadas escritas por el estudiante para una estructura ósea específica.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID del propietario del apunte.",
+          "maxLength": 128
+        },
+        "boneId": {
+          "type": "string",
+          "description": "Identificador estable de la estructura ósea.",
+          "maxLength": 80,
+          "pattern": "^[a-z0-9-]+$"
+        },
+        "content": {
+          "type": "string",
+          "description": "Texto del apunte personal del estudiante.",
+          "maxLength": 2000
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca temporal de última edición (Timestamp en Firestore)."
+        }
+      },
+      "required": ["ownerId", "boneId", "content", "updatedAt"]
+    },
+    "QuizAttempt": {
+      "title": "Intento de autoevaluación",
+      "description": "Resultado guardado de una sesión de cuestionario anatómico o clínico.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID del estudiante.",
+          "maxLength": 128
+        },
+        "mode": {
+          "type": "string",
+          "description": "Modalidad del cuestionario.",
+          "enum": ["identificar-3d", "opcion-multiple", "clinico"]
+        },
+        "region": {
+          "type": "string",
+          "description": "Alcance regional o filtro de repaso usado en el quiz.",
+          "maxLength": 40,
+          "pattern": "^[a-z-]+$"
+        },
+        "score": {
+          "type": "integer",
+          "description": "Cantidad de respuestas correctas."
+        },
+        "total": {
+          "type": "integer",
+          "description": "Cantidad total de preguntas respondidas."
+        },
+        "missedBoneIds": {
+          "type": "array",
+          "description": "Lista de IDs de huesos fallados en la sesión (máximo 50).",
+          "items": {
+            "type": "string",
+            "maxLength": 80
+          }
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca temporal de finalización del intento (Timestamp en Firestore)."
+        }
+      },
+      "required": ["ownerId", "mode", "region", "score", "total", "missedBoneIds", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/boneProgress/{progressId}": {
+      "schema": "BoneProgress",
+      "description": "Progreso y favoritos por estructura ósea (ID determinista: {uid}__{boneId})."
+    },
+    "/studyNotes/{noteId}": {
+      "schema": "StudyNote",
+      "description": "Apuntes personales privados por estructura ósea (ID determinista: {uid}__{boneId})."
+    },
+    "/quizAttempts/{attemptId}": {
+      "schema": "QuizAttempt",
+      "description": "Historial de intentos de cuestionarios y errores para repaso."
+    }
+  }
+}

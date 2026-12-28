@@ -154,7 +154,7 @@ export const Header: React.FC<HeaderProps> = ({
             type="button"
             onClick={onOpenHome}
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] transition hover:border-[var(--accent)]/40 hover:text-[var(--accent)]"
-            title="Menú principal (10 sistemas)"
+            title={`Menú principal (${MACRO_SYSTEM_LIST.length} sistemas)`}
             aria-label="Volver al menú principal"
           >
             <LayoutGrid className="h-4 w-4" />
@@ -188,7 +188,7 @@ export const Header: React.FC<HeaderProps> = ({
                 EVA Atlas
               </span>
               <p className="mt-0.5 text-[9.5px] tracking-wide text-[var(--text-muted)]">
-                24 láminas · {TOTAL_STRUCTURE_COUNT}
+                {SYSTEM_LIST.length} láminas · {TOTAL_STRUCTURE_COUNT}
               </p>
             </div>
           </button>
@@ -218,7 +218,7 @@ export const Header: React.FC<HeaderProps> = ({
               <div className="animate-glass-pop cupertino-glass-strong fixed left-2.5 right-2.5 top-[66px] z-50 flex max-h-[76dvh] flex-col overflow-hidden rounded-[22px] p-2.5 md:absolute md:left-0 md:right-auto md:top-11 md:w-[340px]">
                 <div className="flex items-center justify-between gap-2 px-1 pb-2">
                   <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--text-muted)]">
-                    10 Sistemas · {SYSTEM_LIST.length} láminas 3D
+                    {MACRO_SYSTEM_LIST.length} Sistemas · {SYSTEM_LIST.length} láminas 3D
                   </p>
                   <button
                     type="button"
@@ -452,7 +452,7 @@ export const Header: React.FC<HeaderProps> = ({
                   className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
                 >
                   <LayoutGrid className="h-4 w-4 text-[var(--accent)]" />
-                  <span>Menú principal (10 sistemas)</span>
+                  <span>Menú principal ({MACRO_SYSTEM_LIST.length} sistemas)</span>
                 </button>
                 <button
                   type="button"
@@ -708,7 +708,7 @@ export const Header: React.FC<HeaderProps> = ({
                   searchScopeAll ? 'bg-[var(--accent)] text-[var(--accent-ink)]' : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]'
                 }`}
               >
-                Todo el Atlas (24 láminas)
+                Todo el Atlas ({SYSTEM_LIST.length} láminas)
               </button>
               <button
                 type="button"

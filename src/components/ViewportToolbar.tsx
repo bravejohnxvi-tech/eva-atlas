@@ -62,9 +62,9 @@ export const ViewportToolbar: React.FC<ViewportToolbarProps> = ({
 
   const anim = system.animation;
   const AnimIcon =
-    anim?.id === 'heartbeat' || anim?.id === 'pulse-wave'
+    anim?.id === 'heartbeat' || anim?.id === 'pulse-wave' || anim?.id === 'placental-exchange'
       ? HeartPulse
-      : anim?.id === 'reveal-brain' || anim?.id === 'endocrine-pulse' || anim?.id === 'neural-impulse'
+      : anim?.id === 'reveal-brain' || anim?.id === 'endocrine-pulse' || anim?.id === 'neural-impulse' || anim?.id === 'cellular-activity'
         ? Sparkles
         : anim?.id === 'breathing' || anim?.id === 'ventilation' || anim?.id === 'airflow'
           ? Wind

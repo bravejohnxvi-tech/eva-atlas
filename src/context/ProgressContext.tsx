@@ -381,7 +381,7 @@ export const ProgressProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       const safeRegion = params.region.toLowerCase().replace(/[^a-z-]/g, '').slice(0, 40) || 'todo';
       const uniqueMissed = Array.from(new Set(params.missedBoneIds))
         .filter((id) => SLUG_REGEX.test(id))
-        .slice(0, 50);
+        .slice(0, Math.max(0, safeTotal - safeScore));
       try {
         await addDoc(collection(db, 'quizAttempts'), {
           ownerId: activeUser.uid,

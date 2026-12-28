@@ -1,28 +1,46 @@
 export type SystemId =
   | 'esqueletico'
   | 'muscular'
+  | 'articulaciones'
   | 'corazon'
   | 'vascular'
   | 'encefalo'
   | 'medula'
+  | 'nervios'
   | 'nariz'
   | 'laringe'
   | 'respiratorio'
+  | 'diafragma'
+  | 'dientes'
+  | 'lengua'
+  | 'salivales'
+  | 'faringe'
+  | 'esofago'
   | 'estomago'
   | 'intestinos'
   | 'higado'
+  | 'vesicula'
   | 'pancreas'
   | 'rinones'
   | 'vejiga'
+  | 'hipofisis'
+  | 'pineal'
   | 'tiroides'
   | 'suprarrenales'
+  | 'timo'
   | 'bazo'
   | 'ganglio'
+  | 'amigdalas'
   | 'ojo'
   | 'oido'
   | 'piel'
   | 'utero'
-  | 'prostata';
+  | 'prostata'
+  | 'celula'
+  | 'lobulillo'
+  | 'medula-osea'
+  | 'placenta'
+  | 'mama';
 
 export type MacroSystemId =
   | 'locomotor'
@@ -34,7 +52,9 @@ export type MacroSystemId =
   | 'endocrino'
   | 'linfatico'
   | 'sentidos'
-  | 'reproductor';
+  | 'reproductor'
+  | 'histologia'
+  | 'materno-fetal';
 
 export interface MacroSystemDefinition {
   id: MacroSystemId;
@@ -54,17 +74,21 @@ export type FirestoreRegion =
   | 'miembro-superior'
   | 'pelvis-miembro-inferior'
   | 'muscular'
+  | 'articulaciones'
   | 'corazon'
   | 'vascular'
   | 'encefalo'
   | 'respiratorio'
   | 'medula'
+  | 'nervios'
   | 'digestivo'
   | 'urinario'
   | 'endocrino'
   | 'linfatico'
   | 'sentidos'
-  | 'reproductor';
+  | 'reproductor'
+  | 'histologia'
+  | 'materno-fetal';
 
 export const VALID_FIRESTORE_REGIONS: ReadonlySet<FirestoreRegion> = new Set([
   'craneo',
@@ -73,17 +97,21 @@ export const VALID_FIRESTORE_REGIONS: ReadonlySet<FirestoreRegion> = new Set([
   'miembro-superior',
   'pelvis-miembro-inferior',
   'muscular',
+  'articulaciones',
   'corazon',
   'vascular',
   'encefalo',
   'respiratorio',
   'medula',
+  'nervios',
   'digestivo',
   'urinario',
   'endocrino',
   'linfatico',
   'sentidos',
   'reproductor',
+  'histologia',
+  'materno-fetal',
 ]);
 
 export type AnimRole =
@@ -101,12 +129,15 @@ export type AnimRole =
   | 'muscle-agonist'
   | 'muscle-antagonist'
   | 'muscle-respiratory'
+  | 'diaphragm-dome'
+  | 'joint-ligament'
   | 'cord'
   | 'nerve-root'
   | 'vocal-fold'
   | 'larynx-muscle'
   | 'sinus'
   | 'gi-segment'
+  | 'salivary-duct'
   | 'gland'
   | 'duct'
   | 'kidney'
@@ -122,7 +153,9 @@ export type AnimRole =
   | 'cochlea'
   | 'skin-vessel'
   | 'skin-appendage'
-  | 'uterus-organ';
+  | 'uterus-organ'
+  | 'organelle'
+  | 'placental-vessel';
 
 export type SystemAnimationId =
   | 'breathing'
@@ -135,6 +168,7 @@ export type SystemAnimationId =
   | 'phonation'
   | 'airflow'
   | 'peristalsis'
+  | 'swallowing'
   | 'hepato-flow'
   | 'renal-flow'
   | 'bladder-cycle'
@@ -143,7 +177,9 @@ export type SystemAnimationId =
   | 'eye-reflex'
   | 'auditory-wave'
   | 'thermoregulation'
-  | 'pelvic-perfusion';
+  | 'pelvic-perfusion'
+  | 'cellular-activity'
+  | 'placental-exchange';
 
 export interface SystemAnimationConfig {
   id: SystemAnimationId;

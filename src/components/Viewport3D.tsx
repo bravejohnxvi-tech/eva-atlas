@@ -696,7 +696,7 @@ const SystemSceneInner: React.FC<InnerProps> = ({
     tourHighlightIds,
   ]);
 
-  // Upgraded biomechanical & physiological animation loop (19 modes)
+  // Upgraded biomechanical & physiological animation loop (22 modes)
   useFrame((_, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);
 
@@ -737,7 +737,10 @@ const SystemSceneInner: React.FC<InnerProps> = ({
         : animId === 'muscle-contraction' ? 2.4
         : animId === 'pulse-wave' ? 3.8
         : animId === 'neural-impulse' ? 3.0
+        : animId === 'swallowing' ? 1.9
         : animId === 'peristalsis' ? 1.85
+        : animId === 'cellular-activity' ? 1.65
+        : animId === 'placental-exchange' ? 1.95
         : animId === 'hepato-flow' || animId === 'renal-flow' || animId === 'lymph-flow' ? 2.1
         : animId === 'eye-reflex' ? 1.5
         : animId === 'bladder-cycle' ? 1.25
@@ -765,10 +768,18 @@ const SystemSceneInner: React.FC<InnerProps> = ({
     if (animationActive && animId) {
       switch (animId) {
         case 'breathing':
-          reportPhase(Math.cos(ph) >= 0 ? 'Inspiración · elevación costal' : 'Espiración · retroceso elástico');
+          reportPhase(
+            system.id === 'diafragma'
+              ? Math.cos(ph) >= 0 ? 'Inspiración · descenso diafragmático' : 'Espiración · ascenso en cúpula'
+              : Math.cos(ph) >= 0 ? 'Inspiración · elevación costal' : 'Espiración · retroceso elástico'
+          );
           break;
         case 'muscle-contraction':
-          reportPhase(Math.sin(ph) >= 0 ? 'Contracción agonista' : 'Relajación / antagonistas');
+          reportPhase(
+            system.id === 'articulaciones'
+              ? Math.sin(ph) >= 0 ? 'Tensión ligamentaria y cápsula' : 'Descarga articular / reposo'
+              : Math.sin(ph) >= 0 ? 'Contracción agonista' : 'Relajación / antagonistas'
+          );
           break;
         case 'heartbeat':
           reportPhase(
@@ -785,7 +796,11 @@ const SystemSceneInner: React.FC<InnerProps> = ({
           reportPhase('Corteza izq. retraída · Interior');
           break;
         case 'neural-impulse':
-          reportPhase(cyc < 0.45 ? 'Impulso cervical (C1–C8)' : cyc < 0.78 ? 'Impulso torácico (T1–T12)' : 'Cola de caballo (L2–S5)');
+          reportPhase(
+            system.id === 'nervios'
+              ? cyc < 0.38 ? 'Impulso craneal y plexo braquial' : cyc < 0.72 ? 'Conducción toracoabdominal' : 'Conducción ciática / miembro inf.'
+              : cyc < 0.45 ? 'Impulso cervical (C1–C8)' : cyc < 0.78 ? 'Impulso torácico (T1–T12)' : 'Cola de caballo (L2–S5)'
+          );
           break;
         case 'ventilation':
           reportPhase(Math.cos(ph) >= 0 ? 'Inspiración alveolar' : 'Espiración pasiva');
@@ -799,8 +814,25 @@ const SystemSceneInner: React.FC<InnerProps> = ({
         case 'peristalsis':
           reportPhase('Onda peristáltica · Propulsión');
           break;
+        case 'swallowing':
+          reportPhase(
+            system.id === 'dientes'
+              ? cyc < 0.5 ? 'Fase oral · Oclusión masticatoria' : 'Relajación y trituración'
+              : system.id === 'lengua'
+                ? cyc < 0.45 ? 'Impulsión lingual del bolo' : 'Elevación del dorso lingual'
+                : system.id === 'faringe'
+                  ? cyc < 0.4 ? 'Fase faríngea · Cierre velofaríngeo' : 'Onda constrictora faríngea'
+                  : cyc < 0.45 ? 'Peristalsis primaria esofágica' : 'Relajación EEI · paso gástrico'
+          );
+          break;
         case 'hepato-flow':
-          reportPhase(cyc < 0.5 ? 'Perfusión portal y arterial' : 'Secreción biliar / pancreática');
+          reportPhase(
+            system.id === 'salivales'
+              ? cyc < 0.5 ? 'Secreción acinar seromucosa' : 'Flujo por conductos salivales'
+              : system.id === 'vesicula'
+                ? cyc < 0.5 ? 'Llenado biliar vesicular' : 'Contracción y flujo al colédoco'
+                : cyc < 0.5 ? 'Perfusión portal y arterial' : 'Secreción biliar / pancreática'
+          );
           break;
         case 'renal-flow':
           reportPhase(cyc < 0.48 ? 'Filtración glomerular renal' : 'Peristalsis ureteral');
@@ -809,7 +841,13 @@ const SystemSceneInner: React.FC<InnerProps> = ({
           reportPhase(Math.cos(ph) >= 0 ? 'Llenado vesical (relajación)' : 'Vaciamiento (detrusor)');
           break;
         case 'endocrine-pulse':
-          reportPhase('Perfusión y secreción hormonal');
+          reportPhase(
+            system.id === 'hipofisis'
+              ? 'Pulsos hipotálamo-hipofisarios'
+              : system.id === 'pineal'
+                ? 'Secreción circadiana de melatonina'
+                : 'Perfusión y secreción hormonal'
+          );
           break;
         case 'lymph-flow':
           reportPhase(
@@ -817,7 +855,11 @@ const SystemSceneInner: React.FC<InnerProps> = ({
               ? cyc < 0.35 ? 'Aferentes → Corteza (B)'
               : cyc < 0.68 ? 'Paracorteza (T) → Médula'
               : 'Salida por hilio eferente'
-              : 'Filtración esplénica activa'
+              : system.id === 'timo'
+                ? 'Maduración linfocitaria T tímica'
+                : system.id === 'amigdalas'
+                  ? 'Vigilancia inmune · anillo de Waldeyer'
+                  : 'Filtración esplénica activa'
           );
           break;
         case 'eye-reflex':
@@ -835,6 +877,24 @@ const SystemSceneInner: React.FC<InnerProps> = ({
           break;
         case 'pelvic-perfusion':
           reportPhase('Perfusión pelviana activa');
+          break;
+        case 'cellular-activity':
+          reportPhase(
+            system.id === 'celula'
+              ? cyc < 0.35 ? 'Respiración mitocondrial (ATP)'
+                : cyc < 0.7 ? 'Síntesis RE → aparato de Golgi'
+                : 'Transporte vesicular y membrana'
+              : system.id === 'lobulillo'
+                ? cyc < 0.5 ? 'Tríada portal → vena central' : 'Secreción biliar al canalículo'
+                : cyc < 0.5 ? 'Hematopoyesis mieloide / eritroide' : 'Migración al sinusoide venoso'
+          );
+          break;
+        case 'placental-exchange':
+          reportPhase(
+            system.id === 'placenta'
+              ? cyc < 0.5 ? 'Perfusión materna · intervelloso' : 'Intercambio O₂ y nutrientes fetales'
+              : cyc < 0.5 ? 'Síntesis alveolar (prolactina)' : 'Eyección ductal (oxitocina)'
+          );
           break;
       }
     }
@@ -873,6 +933,25 @@ const SystemSceneInner: React.FC<InnerProps> = ({
             dy += sin01 * 0.028 * (1.1 - ribFactor * 0.35);
             dz += sin01 * 0.048 * (role === 'cartilage' ? 1.15 : 0.72);
             rz += m.sideSign * sin01 * 0.048 * ribFactor;
+          } else if (role === 'diaphragm-dome') {
+            dy -= sin01 * 0.095 * invS;
+            sx *= 1 + sin01 * 0.035;
+            sz *= 1 + sin01 * 0.035;
+            sy *= 1 - sin01 * 0.045;
+            glowCol = GLOW_TEAL;
+            glowInt = sin01 * 0.22;
+          } else if (role === 'lung-lobe') {
+            const f = 1 + sin01 * 0.05;
+            sx *= f; sy *= 1 + sin01 * 0.04; sz *= f;
+            glowCol = GLOW_TEAL;
+            glowInt = sin01 * 0.14;
+          } else if (role === 'gi-segment') {
+            sx *= 1 - sin01 * 0.035; sz *= 1 - sin01 * 0.035;
+            glowCol = GLOW_GOLD;
+            glowInt = sin01 * 0.2;
+          } else if (role === 'artery' || role === 'vein') {
+            glowCol = role === 'artery' ? GLOW_WARM : GLOW_BLUE;
+            glowInt = sin01 * 0.2;
           }
         } else if (animId === 'heartbeat' && animationActive) {
           if (role === 'atrium') {
@@ -930,6 +1009,10 @@ const SystemSceneInner: React.FC<InnerProps> = ({
           } else if (role === 'muscle-antagonist') {
             sx *= 1 + wAnt * 0.045; sz *= 1 + wAnt * 0.045; sy *= 1 - wAnt * 0.025;
             glowCol = GLOW_GOLD; glowInt = wAnt * 0.18;
+          } else if (role === 'joint-ligament') {
+            const w = Math.max(0, Math.sin(ph - order * 0.35));
+            sx *= 1 + w * 0.025; sz *= 1 + w * 0.025;
+            glowCol = GLOW_GOLD; glowInt = w * 0.24;
           }
         } else if (animId === 'pulse-wave' && animationActive) {
           if (role === 'artery') {
@@ -972,14 +1055,37 @@ const SystemSceneInner: React.FC<InnerProps> = ({
           } else if (role === 'artery') {
             glowCol = GLOW_WARM; glowInt = sin01 * 0.18;
           }
+        } else if (animId === 'swallowing' && animationActive) {
+          if (role === 'gi-segment') {
+            if (system.id === 'dientes') {
+              const bite = Math.max(0, Math.sin(ph));
+              dy += (order % 2 === 0 ? -1 : 1) * bite * 0.018 * invS;
+              glowCol = GLOW_GOLD; glowInt = bite * 0.22;
+            } else {
+              const w = Math.max(0, Math.sin(ph - order * 0.72));
+              const squeeze = 1 - w * 0.055;
+              sx *= squeeze; sz *= squeeze;
+              glowCol = GLOW_WARM; glowInt = w * 0.28;
+            }
+          } else if (role === 'salivary-duct') {
+            const w = Math.max(0, Math.sin(ph - order * 0.5));
+            glowCol = GLOW_TEAL; glowInt = w * 0.32;
+          } else if (role === 'nerve-root') {
+            const w = Math.max(0, Math.sin(ph - order * 0.6));
+            glowCol = GLOW_GOLD; glowInt = w * 0.3;
+          } else if (role === 'artery' || role === 'vein') {
+            glowCol = role === 'artery' ? GLOW_WARM : GLOW_BLUE;
+            glowInt = sin01 * 0.2;
+          }
         } else if (animId === 'hepato-flow' && animationActive) {
           if (role === 'gland') {
             const f = 1 + sin01 * 0.025;
             sx *= f; sy *= f; sz *= f;
             glowCol = GLOW_WARM; glowInt = sin01 * 0.1;
-          } else if (role === 'duct') {
+          } else if (role === 'duct' || role === 'salivary-duct') {
             const w = Math.max(0, Math.sin(ph + Math.PI - order * 0.6));
-            glowCol = GLOW_BILE; glowInt = w * 0.34;
+            glowCol = role === 'salivary-duct' || system.id === 'salivales' ? GLOW_TEAL : GLOW_BILE;
+            glowInt = w * 0.34;
           } else if (role === 'artery' || role === 'vein') {
             const w = Math.max(0, Math.sin(ph - order * 0.65));
             glowCol = role === 'artery' ? GLOW_WARM : GLOW_VIOLET;
@@ -1087,6 +1193,33 @@ const SystemSceneInner: React.FC<InnerProps> = ({
           } else if (role === 'duct') {
             const w = Math.max(0, Math.sin(ph - order * 0.7));
             glowCol = GLOW_GOLD; glowInt = w * 0.22;
+          }
+        } else if (animId === 'cellular-activity' && animationActive) {
+          if (role === 'organelle') {
+            const w = (Math.sin(ph - order * 0.65) + 1) * 0.5;
+            const f = 1 + w * 0.042;
+            sx *= f; sy *= f; sz *= f;
+            glowCol = order % 3 === 0 ? GLOW_VIOLET : order % 3 === 1 ? GLOW_TEAL : GLOW_GOLD;
+            glowInt = 0.06 + w * 0.26;
+          } else if (role === 'artery' || role === 'vein' || role === 'duct') {
+            const w = Math.max(0, Math.sin(ph - order * 0.65));
+            glowCol = role === 'artery' ? GLOW_WARM : role === 'vein' ? GLOW_BLUE : GLOW_BILE;
+            glowInt = w * 0.3;
+          }
+        } else if (animId === 'placental-exchange' && animationActive) {
+          if (role === 'placental-vessel') {
+            const w = Math.max(0, Math.sin(ph - order * 0.75));
+            sx *= 1 + w * 0.032; sz *= 1 + w * 0.032;
+            glowCol = order % 2 === 0 ? GLOW_WARM : GLOW_BLUE;
+            glowInt = 0.05 + w * 0.3;
+          } else if (role === 'gland') {
+            const f = 1 + sin01 * 0.038;
+            sx *= f; sy *= f; sz *= f;
+            glowCol = GLOW_GOLD; glowInt = sin01 * 0.22;
+          } else if (role === 'duct') {
+            const w = Math.max(0, Math.sin(ph - order * 0.65));
+            sx *= 1 + w * 0.03; sz *= 1 + w * 0.03;
+            glowCol = GLOW_TEAL; glowInt = w * 0.32;
           }
         }
       }

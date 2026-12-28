@@ -2,7 +2,7 @@
   "entities": {
     "BoneProgress": {
       "title": "Progreso de estudio por estructura",
-      "description": "Estado de aprendizaje y favorito de un usuario autenticado para una estructura anatómica en cualquiera de los 10 sistemas (24 láminas 3D).",
+      "description": "Estado de aprendizaje y favorito de un usuario autenticado para una estructura anatómica en cualquiera de los 12 sistemas (42 láminas 3D).",
       "type": "object",
       "properties": {
         "ownerId": {
@@ -26,17 +26,21 @@
             "miembro-superior",
             "pelvis-miembro-inferior",
             "muscular",
+            "articulaciones",
             "corazon",
             "vascular",
             "encefalo",
             "respiratorio",
             "medula",
+            "nervios",
             "digestivo",
             "urinario",
             "endocrino",
             "linfatico",
             "sentidos",
-            "reproductor"
+            "reproductor",
+            "histologia",
+            "materno-fetal"
           ]
         },
         "status": {

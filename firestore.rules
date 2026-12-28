@@ -6,7 +6,7 @@ rules_version = '2';
 //    - Document ID: deterministic "{uid}__{boneId}"
 //    - ownerId: string (required, immutable, == request.auth.uid, size <= 128)
 //    - boneId: string (required, immutable, pattern ^[a-z0-9-]+$, size 1..80)
-//    - region: string (required, enum of 17 anatomical regions/systems)
+//    - region: string (required, enum of 21 anatomical regions/systems across 12 macro-systems / 42 3D models)
 //    - status: string (required, enum: studying | mastered)
 //    - bookmarked: bool (required)
 //    - updatedAt: timestamp (required, == request.time)
@@ -84,17 +84,21 @@ service cloud.firestore {
         'miembro-superior',
         'pelvis-miembro-inferior',
         'muscular',
+        'articulaciones',
         'corazon',
         'vascular',
         'encefalo',
         'respiratorio',
         'medula',
+        'nervios',
         'digestivo',
         'urinario',
         'endocrino',
         'linfatico',
         'sentidos',
-        'reproductor'
+        'reproductor',
+        'histologia',
+        'materno-fetal'
       ];
     }
 

@@ -8,10 +8,12 @@ import {
   Droplets,
   Eye,
   GraduationCap,
+  Heart,
   HeartPulse,
   Info,
   LogIn,
   LogOut,
+  Microscope,
   Moon,
   Search,
   Shield,
@@ -24,6 +26,7 @@ import {
 } from 'lucide-react';
 import {
   MACRO_SYSTEM_LIST,
+  SYSTEM_LIST,
   SYSTEM_REGISTRY,
   TOTAL_CLINICAL_QUESTION_COUNT,
   TOTAL_STRUCTURE_COUNT,
@@ -55,6 +58,8 @@ const MACRO_ICONS: Record<MacroSystemId, React.ComponentType<{ className?: strin
   linfatico: Shield,
   sentidos: Eye,
   reproductor: Activity,
+  histologia: Microscope,
+  'materno-fetal': Heart,
 };
 
 const EvaMonogram: React.FC = () => (
@@ -211,18 +216,18 @@ export const HomeMenu: React.FC<HomeMenuProps> = ({
                 Atlas Anatómico 3D
               </h2>
               <p className="mt-2.5 text-[13px] leading-relaxed text-[var(--text-secondary)] sm:text-sm">
-                Explora <strong>10 sistemas del cuerpo humano</strong> y{' '}
-                <strong>24 láminas 3D interactivas</strong> con animaciones fisiológicas,
+                Explora <strong>{MACRO_SYSTEM_LIST.length} sistemas del cuerpo humano</strong> y{' '}
+                <strong>{SYSTEM_LIST.length} láminas 3D interactivas</strong> con animaciones fisiológicas,
                 planos de corte, vistas explosionadas y casos clínicos pensados para 1.º y 2.º año de medicina.
               </p>
 
               {/* Stats strip */}
               <div className="mt-4 flex flex-wrap gap-2 text-[11px] font-medium">
                 <span className="cupertino-card rounded-full px-3 py-1 text-[var(--text-primary)]">
-                  <strong className="font-mono-code text-[var(--accent)]">10</strong> sistemas
+                  <strong className="font-mono-code text-[var(--accent)]">{MACRO_SYSTEM_LIST.length}</strong> sistemas
                 </span>
                 <span className="cupertino-card rounded-full px-3 py-1 text-[var(--text-primary)]">
-                  <strong className="font-mono-code text-[var(--accent)]">24</strong> láminas 3D
+                  <strong className="font-mono-code text-[var(--accent)]">{SYSTEM_LIST.length}</strong> láminas 3D
                 </span>
                 <span className="cupertino-card rounded-full px-3 py-1 text-[var(--text-primary)]">
                   <strong className="font-mono-code text-[var(--accent)]">{TOTAL_STRUCTURE_COUNT}</strong> estructuras
@@ -264,7 +269,7 @@ export const HomeMenu: React.FC<HomeMenuProps> = ({
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Buscar entre 823 estructuras: fémur, cóclea, Wirsung, ampolla tubárica, C4…"
+                placeholder={`Buscar entre ${TOTAL_STRUCTURE_COUNT} estructuras: fémur, hipófisis, mitocondria, placenta, ciático…`}
                 className="h-12 w-full rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated)] pl-11 pr-10 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] shadow-sm transition focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-soft)]"
               />
               {query && (
@@ -354,7 +359,7 @@ export const HomeMenu: React.FC<HomeMenuProps> = ({
                 : 'cupertino-card text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
-            Todos (10)
+            Todos ({MACRO_SYSTEM_LIST.length})
           </button>
           {MACRO_SYSTEM_LIST.map((m) => {
             const active = macroFilter === m.id;
@@ -379,7 +384,7 @@ export const HomeMenu: React.FC<HomeMenuProps> = ({
           })}
         </div>
 
-        {/* 10 Macro-System Cards Grid */}
+        {/* Macro-System Cards Grid */}
         <section className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {visibleMacros.map((macro) => {
             const Icon = MACRO_ICONS[macro.iconKey];

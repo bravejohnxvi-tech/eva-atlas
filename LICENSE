@@ -28,22 +28,26 @@ model retains its original open license (see individual attribution/license
 files in public/models/):
 
 - CC BY 4.0:
-  heart.glb, brain.glb, liver.glb, kidneys.glb, lymph-node.glb, reproductive.glb
-  (BodyParts3D 4.0 / DBCLS & Human Reference Atlas / Visible Human Female)
+  heart.glb, brain.glb, liver.glb, kidneys.glb, lymph-node.glb, reproductive.glb,
+  bone-marrow.glb, breast.glb, placenta.glb, tonsils.glb
+  (BodyParts3D 4.0 / DBCLS & Human Reference Atlas / Visible Human Female / HuBMAP)
   https://creativecommons.org/licenses/by/4.0/
 
 - CC BY-SA 2.1 Japan:
   skeleton.glb, muscles.glb, vessels.glb, lungs.glb, spinal-cord.glb, larynx.glb,
   stomach.glb, intestines.glb, pancreas.glb, bladder.glb, thyroid.glb,
-  adrenals.glb, spleen.glb, eye.glb, prostate.glb
+  adrenals.glb, spleen.glb, eye.glb, prostate.glb, diaphragm.glb, esophagus.glb,
+  gallbladder.glb, pharynx.glb, pineal.glb, pituitary.glb, teeth.glb, thymus.glb,
+  tongue.glb
   (BodyParts3D / Anatomography — DBCLS, via OrganUI)
   https://creativecommons.org/licenses/by-sa/2.1/jp/deed.en
 
 - CC BY-SA 4.0:
-  nose.glb, ear.glb
-  (BodyParts3D / Anatomography, via OrganUI)
+  nose.glb, ear.glb, joints.glb, nerves.glb, salivary-glands.glb
+  (BodyParts3D / Anatomography, Z-Anatomy & Dundee CAHID, via OrganUI)
   https://creativecommons.org/licenses/by-sa/4.0/
 
 - CC0 1.0 (Public Domain Dedication):
-  skin.glb (OrganUI Skin original schematic geometry)
+  skin.glb, cell.glb, liver-lobule.glb
+  (OrganUI original schematic geometry)
   https://creativecommons.org/publicdomain/zero/1.0/

@@ -51,6 +51,13 @@ try {
       await click('Cambiar tema claro u oscuro');
       await page.waitForSelector('html.dark');
     }
+    if (width === 360) {
+      const row = page
+        .locator('main article button')
+        .filter({ has: page.getByText('Corazón', { exact: true }) })
+        .first();
+      assert((await row.boundingBox()).height <= 54, 'Altura de la tarjeta móvil');
+    }
     await capture('home');
     await page.getByText('Animaciones y Simulaciones', { exact: true }).click();
     await label('Galería de simulaciones').waitFor();
@@ -67,6 +74,14 @@ try {
     await page.waitForTimeout(350);
     assert.equal(await slider.inputValue(), value);
     await capture('heart');
+    if (width === 360) {
+      const fullHeight = (await label('Simulación').boundingBox()).height;
+      await click('Plegar reproductor');
+      assert((await label('Simulación').boundingBox()).height < fullHeight / 2);
+      await capture('compact');
+      await click('Expandir reproductor');
+      assert.equal(await slider.inputValue(), value);
+    }
     if (width === 360) await click('Telemetría');
     const bounds = await slider.boundingBox();
     await page.mouse.move(bounds.x + 2, bounds.y + 6);

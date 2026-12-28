@@ -186,10 +186,12 @@ const SystemSceneInner: React.FC<InnerProps> = ({
     const x = boundsInfo.cutRanges.sagital;
     const width = Math.min(1, (x.max - x.min) / system.canonicalSize);
     const aspect = size.width / Math.max(1, size.height);
-    camera.zoom = playback ? 0.82 * Math.min(1, aspect / Math.max(width, 0.35)) : 1;
+    const fit = Math.min(1, aspect / Math.max(width, 0.35));
+    // Leave the header and floating toolbar clear in portrait study mode too.
+    camera.zoom = playback ? 0.82 * fit : isMobile && aspect < 1 ? Math.min(0.8, 0.9 * fit) : 1;
     camera.updateProjectionMatrix();
     invalidate();
-  }, [camera, size, boundsInfo, system, playback, invalidate]);
+  }, [camera, size, boundsInfo, system, playback, isMobile, invalidate]);
 
   // Load GLB cleanly whenever system.id changes
   useEffect(() => {

@@ -1,5 +1,16 @@
 import { useMemo, useState, useSyncExternalStore } from 'react';
-import { Activity, Highlighter, Pause, Play, Repeat, RotateCcw, Waves, X } from 'lucide-react';
+import {
+  Activity,
+  ChevronDown,
+  ChevronUp,
+  Highlighter,
+  Pause,
+  Play,
+  Repeat,
+  RotateCcw,
+  Waves,
+  X,
+} from 'lucide-react';
 import { SYSTEM_LIST, type SystemId } from '../data/systems';
 import { phaseAt, simulations, type Simulation } from '../engine/simulations';
 import { traces } from '../engine/telemetry';
@@ -64,6 +75,7 @@ export default function Timeline({ system, playback, launch, close }: Props) {
   );
   const sim = playback.simulation;
   const phase = phaseAt(sim, t);
+  const [compact, setCompact] = useState(false);
   const [expanded, setExpanded] = useState(() => window.innerWidth >= 768);
   const groups = useMemo(
     () =>
@@ -80,6 +92,38 @@ export default function Timeline({ system, playback, launch, close }: Props) {
         )),
     [system]
   );
+  const playButton = (
+    <button
+      className="bg-[var(--accent)] text-[var(--accent-ink)]"
+      aria-label={playing ? 'Pausar' : 'Reproducir'}
+      onClick={() => playback.toggle()}
+    >
+      {playing ? <Pause size={16} fill="currentColor" /> : <Play size={16} fill="currentColor" />}
+    </button>
+  );
+
+  if (compact) {
+    return (
+      <section
+        aria-label="Simulación"
+        className="simulation cupertino-glass-strong pointer-events-auto mx-auto mb-2 flex w-fit max-w-full items-center gap-1 rounded-full p-1 text-xs"
+      >
+        {playButton}
+        <button
+          aria-label="Expandir reproductor"
+          className="min-w-0 font-semibold text-[var(--accent-emerald)]"
+          onClick={() => setCompact(false)}
+        >
+          <span className="truncate">{phase.title}</span>
+          <span className="font-mono-code">{speed}×</span>
+          <ChevronUp size={16} className="shrink-0" />
+        </button>
+        <button aria-label="Cerrar simulación" onClick={close}>
+          <X size={16} />
+        </button>
+      </section>
+    );
+  }
   return (
     <section
       aria-label="Simulación"
@@ -106,6 +150,9 @@ export default function Timeline({ system, playback, launch, close }: Props) {
         >
           <Activity size={16} />
           <span className="hidden sm:inline">Curvas</span>
+        </button>
+        <button aria-label="Plegar reproductor" title="Plegar reproductor" onClick={() => setCompact(true)}>
+          <ChevronDown size={16} />
         </button>
         <button aria-label="Cerrar simulación" title="Cerrar simulación" onClick={close}>
           <X size={16} />
@@ -149,13 +196,7 @@ export default function Timeline({ system, playback, launch, close }: Props) {
         ))}
       </div>
       <div className="mt-1 flex items-center justify-between gap-1">
-        <button
-          className="bg-[var(--accent)] text-[var(--accent-ink)]"
-          aria-label={playing ? 'Pausar' : 'Reproducir'}
-          onClick={() => playback.toggle()}
-        >
-          {playing ? <Pause size={16} fill="currentColor" /> : <Play size={16} fill="currentColor" />}
-        </button>
+        {playButton}
         <button title="Reiniciar" aria-label="Reiniciar" onClick={() => playback.update({ t: 0 })}>
           <RotateCcw size={15} />
         </button>

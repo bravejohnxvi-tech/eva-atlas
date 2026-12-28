@@ -35,6 +35,7 @@ En **Animaciones y Simulaciones**, filtra por macro-sistema y elige una experien
 
 - Arrastra la línea de tiempo entre 0 y 100 % o elige una fase para detener la escena en ese punto. Las marcas indican los cambios de fase. Puedes girar el modelo en pausa.
 - Pulsa **Reproducir** para continuar. Elige 0.25×, 0.5×, 1×, 1.5× o 2×. **Reiniciar** vuelve al inicio conservando la pausa o reproducción. Sin **Bucle**, el ciclo termina en el 100 %.
+- La flecha hacia abajo pliega el reproductor en una barra de fase con pausa y velocidad. Toca la fase para recuperar los controles sin perder la posición.
 - **Foco** destaca las estructuras de la fase. **Flujo** alterna los trazadores. El carmesí identifica sangre oxigenada y el azul sangre pobre en oxígeno. El aire es turquesa, los impulsos son dorados, el bolo es naranja, la bilis es verde, la orina es ámbar, la linfa es verde menta y las vesículas son violetas.
 - El botón de trazado abre las **Curvas**, plegadas inicialmente por debajo de 768 px. En el corazón, compara el ECG con las presiones aórtica y ventricular izquierda a 72, 130 o 48 lpm. En pulmones y diafragma, compara cambio de volumen y flujo durante la ventilación tranquila y la inspiración forzada.
 

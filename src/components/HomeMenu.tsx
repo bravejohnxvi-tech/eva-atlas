@@ -484,7 +484,7 @@ export const HomeMenu: React.FC<HomeMenuProps> = ({
                         onClick={() => onEnterSystem(sys.id, 'study')}
                         className="group flex w-full items-center justify-between gap-2 rounded-[14px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/75 px-3 py-2 text-left transition hover:border-[var(--accent)]/45 hover:bg-[var(--bg-elevated)]"
                       >
-                        <img className="w-16 shrink-0 rounded-[10px] border border-[var(--border-subtle)]" src={`/thumbnails/${sys.id}.webp`} alt={`Modelo 3D de ${sys.name}`} width={480} height={360} loading="lazy" decoding="async"/>
+                        <img className="w-11 shrink-0 rounded-[9px] border border-[var(--border-subtle)] sm:w-16" src={`/thumbnails/${sys.id}.webp`} alt={`Modelo 3D de ${sys.name}`} width={480} height={360} loading="lazy" decoding="async"/>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-1.5">
                             <span

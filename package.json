@@ -8,6 +8,7 @@
     "dev": "vite",
     "check:engine": "bun scripts/check-engine.ts",
     "check:browser": "node scripts/check-browser.mjs",
+    "models:neuromuscular": "bun scripts/neuromuscular/generate.ts",
     "thumbnails": "node scripts/generate-thumbnails.mjs",
     "build": "vite build",
     "start": "node server.js",

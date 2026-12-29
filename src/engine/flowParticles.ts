@@ -9,6 +9,8 @@ const colors = {
   venous: '#327edf',
   air: '#18cabb',
   neural: '#ffc23c',
+  calcium: '#25c5c2',
+  transmitter: '#ae75e3',
   bolus: '#ed9236',
   bile: '#9abe43',
   urine: '#efba32',
@@ -68,6 +70,32 @@ export function routes(system: SystemDefinition, metas: MeshMeta[], playback: Pl
     add('venous', [tissue, roles('vein')[0]], 0.45);
   } else
     switch (system.id) {
+      case 'axon': {
+        add('neural', ['node1', 'node2'], 0.12, 0.44, false, 4);
+        if (mode === 'block') add('neural', ['node2', 'internode'], 0.44, 0.6, false, 3);
+        else add('neural', ['node2', 'node3'], 0.44, 0.76, false, 4);
+        break;
+      }
+      case 'sinapsis':
+        add('calcium', ['calcium', 'docked'], 0.18, 0.34, false, mode === 'low-ca' ? 1 : 4);
+        add('transmitter', ['docked', 'ampa'], 0.35, 0.53, false, mode === 'low-ca' ? 1 : 5);
+        break;
+      case 'placa-motora':
+        add('neural', ['motor', 'terminals'], 0, 0.2, false, 4);
+        add('transmitter', ['ach', 'nachr'], 0.2, 0.38, false, 5);
+        if (mode === 'endplate') add('neural', ['folds', 'fiber'], 0.56, 0.72, false, 4);
+        break;
+      case 'sarcomero':
+        // The reticulum is outside the isolated lattice. Show local calcium
+        // flux towards the thin filaments and back as the muscle relaxes.
+        for (const key of ['thin-left', 'thin-right']) {
+          const target = centers.get(key)!;
+          const outer = target.clone().add(new THREE.Vector3(0, 0.27 * size, 0));
+          centers.set('outside', outer);
+          add('calcium', ['outside', key], 0, 0.2, false, 4);
+          add('calcium', [key, 'outside'], 0.68, 0.95, false, 4);
+        }
+        break;
       case 'corazon':
         for (const side of sides) {
           const kind = side === 'right' ? 'venous' : 'oxygen';

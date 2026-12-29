@@ -36,7 +36,9 @@ try {
     return SYSTEM_LIST.map((s) => s.id);
   });
   await mkdir('public/thumbnails', { recursive: true });
-  for (const id of ids) {
+  const requested = process.argv.slice(2);
+  for (const id of requested) if (!ids.includes(id)) throw Error('Lámina desconocida ' + id);
+  for (const id of requested.length ? requested : ids) {
     const url = await page.evaluate((id) => window.render(id), id);
     if (!url.startsWith('data:image/webp;')) throw Error(id);
     const bytes = Buffer.from(url.split(',')[1], 'base64');

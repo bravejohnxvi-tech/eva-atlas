@@ -292,7 +292,200 @@ const lactation = [
   ),
 ];
 
+const conduction = [
+  p(
+    0,
+    'Primer nodo',
+    'Se abren canales de Na⁺ y se genera un potencial de acción en el nodo proximal.',
+    'node1'
+  ),
+  p(
+    0.2,
+    'Corriente local',
+    'La mielina limita la pérdida de corriente a través de la membrana.',
+    'sheath core'
+  ),
+  p(0.34, 'Segundo nodo', 'El siguiente nodo alcanza el umbral y regenera el impulso.', 'node2'),
+];
+const release = [
+  p(0, 'Llega el impulso', 'El potencial de acción despolariza el botón presináptico.', 'bouton'),
+  p(
+    0.18,
+    'Entrada de calcio',
+    'El voltaje abre canales de Ca²⁺ cerca de las vesículas preparadas.',
+    'calcium'
+  ),
+];
+const motor = [
+  p(0, 'Impulso motor', 'La señal llega a las ramas terminales de la motoneurona.', 'motor terminals'),
+  p(
+    0.2,
+    'Liberación de ACh',
+    'La acetilcolina difunde por la hendidura hacia la placa motora.',
+    'ach terminals'
+  ),
+];
+const activation = p(
+  0,
+  'Activación',
+  'El Ca²⁺ se une a la troponina C y permite la interacción de actina y miosina.',
+  'thin-left thin-right'
+);
+const relaxation = p(
+  0.68,
+  'Relajación',
+  'El retículo recaptura Ca²⁺. Disminuyen los puentes activos y la tensión.',
+  'heads thick'
+);
+
 export const simulations: Record<SystemId, Simulation[]> = {
+  axon: [
+    sim('saltatory', 'Conducción saltatoria', 6, [
+      ...conduction,
+      p(
+        0.51,
+        'Segundo internodo',
+        'La corriente local despolariza la membrana del tercer nodo.',
+        'internode core'
+      ),
+      p(
+        0.67,
+        'Tercer nodo',
+        'Aparece otro potencial de acción completo y la membrana se repolariza.',
+        'node3'
+      ),
+    ]),
+    sim('block', 'Bloqueo por desmielinización', 6, [
+      ...conduction,
+      p(
+        0.51,
+        'Pérdida de mielina',
+        'El segmento translúcido representa la pérdida de aislamiento. Se disipa más corriente.',
+        'internode core'
+      ),
+      p(
+        0.67,
+        'Señal subumbral',
+        'En este ejemplo grave el nodo distal se despolariza poco y no dispara.',
+        'node3'
+      ),
+    ]),
+  ],
+  sinapsis: [
+    sim('glutamate', 'Transmisión excitadora', 5, [
+      ...release,
+      p(0.34, 'Exocitosis', 'Las vesículas se fusionan con la membrana y liberan glutamato.', 'docked'),
+      p(
+        0.5,
+        'Respuesta excitadora',
+        'El glutamato activa receptores AMPA y se despolariza la espina.',
+        'ampa spine'
+      ),
+      p(0.75, 'Recuperación', 'La captación de glutamato limita la duración de la señal.', 'spine reserve'),
+    ]),
+    sim(
+      'low-ca',
+      'Entrada reducida de calcio',
+      5,
+      [
+        release[0],
+        p(0.18, 'Poco calcio', 'Entra menos Ca²⁺ al botón pese a la llegada del impulso.', 'calcium'),
+        p(
+          0.34,
+          'Menor liberación',
+          'Se fusionan menos vesículas. Llega menos glutamato a la hendidura.',
+          'docked'
+        ),
+        p(
+          0.5,
+          'Respuesta menor',
+          'Se abren menos receptores AMPA y la despolarización es más pequeña.',
+          'ampa spine'
+        ),
+        p(0.75, 'Recuperación', 'Al retirarse el glutamato decae la respuesta local.', 'spine'),
+      ],
+      0.28
+    ),
+  ],
+  'placa-motora': [
+    sim('endplate', 'Activación de la placa motora', 5, [
+      ...motor,
+      p(
+        0.36,
+        'Potencial de placa',
+        'Los receptores nicotínicos conducen una corriente neta de entrada.',
+        'nachr folds'
+      ),
+      p(0.56, 'Impulso muscular', 'Superado el umbral, se propaga un potencial por el sarcolema.', 'fiber'),
+      p(
+        0.78,
+        'Fin de la señal',
+        'La acetilcolinesterasa hidroliza la acetilcolina y cesa la activación de receptores.',
+        'nachr'
+      ),
+    ]),
+    sim(
+      'myasthenia',
+      'Miastenia · fallo de transmisión',
+      5,
+      [
+        ...motor,
+        p(
+          0.36,
+          'Menos receptores',
+          'Con menos receptores funcionales, la misma liberación produce un potencial de placa menor.',
+          'nachr folds'
+        ),
+        p(
+          0.56,
+          'Umbral no alcanzado',
+          'En este ejemplo la señal local es insuficiente para iniciar un potencial muscular.',
+          'fiber'
+        ),
+        p(0.78, 'Fin de la señal', 'La acetilcolina se degrada y el potencial de placa decae.', 'nachr'),
+      ],
+      0.32
+    ),
+  ],
+  sarcomero: [
+    sim('sliding', 'Acortamiento del sarcómero', 6, [
+      activation,
+      p(
+        0.2,
+        'Deslizamiento',
+        'Los puentes cruzados desplazan los filamentos finos hacia la línea M.',
+        'heads thin-left thin-right'
+      ),
+      p(
+        0.5,
+        'Discos Z más próximos',
+        'La banda A conserva su longitud. Disminuyen la banda I y la zona H.',
+        'z-left z-right middle'
+      ),
+      p(
+        0.68,
+        'Retorno',
+        'Cae el Ca²⁺ citosólico. Una fuerza externa devuelve el sarcómero a su longitud inicial.',
+        'thick heads z-left z-right'
+      ),
+    ]),
+    sim('isometric', 'Contracción isométrica', 6, [
+      activation,
+      p(
+        0.2,
+        'Fuerza sin acortamiento',
+        'Se forman puentes cruzados mientras la carga mantiene fijos los extremos.',
+        'heads thick'
+      ),
+      p(
+        0.5,
+        'Longitud constante',
+        'En este modelo idealizado aumenta la tensión sin que se acerquen los discos Z.',
+        'z-left z-right heads'
+      ),
+      relaxation,
+    ]),
+  ],
   corazon: [
     ...rhythms(),
     sim('blood', 'Flujo derecho e izquierdo', 3, [

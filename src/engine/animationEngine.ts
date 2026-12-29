@@ -1,3 +1,13 @@
+import {
+  calcium,
+  endplate,
+  excitation,
+  fusion,
+  muscleSpike,
+  nodalSpike,
+  slide,
+  tension,
+} from './neuromuscular';
 import * as THREE from 'three';
 import type { AnatomyStructure, SystemDefinition } from '../data/anatomyTypes';
 import type { Playback } from './playback';
@@ -106,7 +116,47 @@ export function animateMeshes(
     let glowCol: THREE.Color | null = null;
     let glowInt = 0;
 
-    if (sim) {
+    if (animId === 'neuromuscular') {
+      const key = m.structure.meshId;
+      if (key === 'internode') {
+        const loss = mode === 'block';
+        m.material.opacity = loss ? m.baseOpacity * 0.12 : m.baseOpacity;
+        m.material.transparent = loss || m.baseTransparent;
+        m.material.depthWrite = !loss && m.baseDepthWrite;
+      }
+      if (key === 'heads' && m.mesh.morphTargetInfluences) {
+        m.mesh.morphTargetInfluences[0] = sim ? tension(cyc) * (0.5 - 0.5 * Math.cos(ph * 5)) : 0;
+      }
+      if (sim) {
+        glowCol = GLOW_GOLD;
+        if (key.startsWith('node')) {
+          const spike = Math.max(0, nodalSpike(cyc, Number(key.at(-1)) - 1, mode === 'block'));
+          glowInt = spike * 1.6;
+          sy *= 1 + 0.12 * spike;
+          sz *= 1 + 0.12 * spike;
+        } else if (key === 'calcium') {
+          glowCol = GLOW_TEAL;
+          glowInt = calcium(cyc) * sim.gain;
+          sy *= 1 + glowInt * 0.25;
+        } else if (key === 'docked' || key === 'ach') {
+          const amount = key === 'ach' ? fusion(cyc + 0.12) : fusion(cyc) * sim.gain;
+          dy -= amount * 0.065;
+          sy *= 1 - 0.5 * amount;
+          glowInt = amount;
+        } else if (key === 'ampa' || key === 'nachr') {
+          const response = key === 'ampa' ? excitation(cyc) : endplate(cyc);
+          glowInt = response * sim.gain;
+          sy *= 1 + 0.3 * glowInt;
+        } else if (key === 'fiber' && mode === 'endplate') {
+          glowInt = muscleSpike(cyc);
+        } else if (system.id === 'sarcomero') {
+          const displacement = mode === 'sliding' ? slide(cyc) : 0;
+          if (key === 'z-left' || key === 'thin-left') dx += displacement;
+          if (key === 'z-right' || key === 'thin-right') dx -= displacement;
+          if (key === 'heads') glowInt = tension(cyc) * 0.7;
+        }
+      }
+    } else if (sim) {
       if (mode === 'perfusion') {
         const w = phase && protagonist(phase, m.structure) ? 1 : 0;
         glowCol = role === 'vein' ? GLOW_BLUE : GLOW_WARM;

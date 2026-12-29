@@ -1,3 +1,4 @@
+import { NEUROMUSCULAR } from '../data/histology/neuromuscular';
 import { simulations, type Simulation } from '../engine/simulations';
 import React, { useMemo, useState } from 'react';
 import {
@@ -27,6 +28,7 @@ import {
 } from 'lucide-react';
 import {
   MACRO_SYSTEM_LIST,
+  MACRO_SYSTEM_REGISTRY,
   SYSTEM_LIST,
   SYSTEM_REGISTRY,
   TOTAL_CLINICAL_QUESTION_COUNT,
@@ -84,7 +86,7 @@ export const HomeMenu: React.FC<HomeMenuProps> = ({
 }) => {
   const { user, authLoading, signIn, logout, progressMap, masteredCount } = useProgress();
   const [gallery,setGallery] = useState(false);
-  const [macroFilter, setMacroFilter] = useState<'todos' | MacroSystemId>('todos');
+  const [macroFilter, setMacroFilter] = useState<'todos' | 'expansion' | MacroSystemId>('todos');
   const [query, setQuery] = useState('');
   const [userOpen, setUserOpen] = useState(false);
 
@@ -93,13 +95,18 @@ export const HomeMenu: React.FC<HomeMenuProps> = ({
     [query]
   );
 
-  const visibleMacros = useMemo(
-    () =>
-      macroFilter === 'todos'
-        ? MACRO_SYSTEM_LIST
-        : MACRO_SYSTEM_LIST.filter((m) => m.id === macroFilter),
-    [macroFilter]
-  );
+  const visibleMacros = useMemo(() => {
+    if (macroFilter === 'todos') return MACRO_SYSTEM_LIST;
+    if (macroFilter === 'expansion') {
+      return [{
+        ...MACRO_SYSTEM_REGISTRY.histologia,
+        name: 'Del nervio al movimiento',
+        description: 'Expansión 1 · Sigue la señal desde el axón hasta la contracción del sarcómero.',
+        systemIds: NEUROMUSCULAR.map((s) => s.id),
+      }];
+    }
+    return [MACRO_SYSTEM_REGISTRY[macroFilter]];
+  }, [macroFilter]);
 
   const globalPct = Math.round((masteredCount / Math.max(1, TOTAL_STRUCTURE_COUNT)) * 100);
 
@@ -373,6 +380,14 @@ export const HomeMenu: React.FC<HomeMenuProps> = ({
             }`}
           >
             Todos ({MACRO_SYSTEM_LIST.length})
+          </button>
+          <button
+            type="button"
+            aria-pressed={macroFilter === 'expansion'}
+            onClick={() => setMacroFilter('expansion')}
+            className={`flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11.5px] font-semibold transition ${macroFilter === 'expansion' ? 'bg-[var(--accent)] text-[var(--accent-ink)]' : 'cupertino-card text-[var(--accent-emerald)]'}`}
+          >
+            <Sparkles size={13} /> Del nervio al movimiento
           </button>
           {MACRO_SYSTEM_LIST.map((m) => {
             const active = macroFilter === m.id;

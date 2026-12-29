@@ -1,3 +1,4 @@
+import { calcium, endplate, excitation, muscleSpike, nodalSpike, slide, tension } from './neuromuscular';
 import type { SystemId } from '../data/anatomyTypes';
 import type { Simulation } from './simulations';
 
@@ -46,6 +47,28 @@ type Trace = [label: string, value: (t: number) => number, min: number, max: num
 
 // Schematic, normalized time. Fixed physical ranges keep comparisons on the same scale.
 export function traces(system: SystemId, sim: Simulation): Trace[] {
+  if (system === 'axon')
+    return ['Proximal', 'Medio', 'Distal'].map((name, index) => [
+      name + ' · mV',
+      (t) => -70 + 100 * nodalSpike(t, index, sim.id === 'block'),
+      -90,
+      40,
+    ]);
+  if (system === 'sinapsis')
+    return [
+      ['Ca²⁺ relativo', (t) => calcium(t) * sim.gain, 0, 1],
+      ['PEPS relativo', (t) => excitation(t) * sim.gain, 0, 1],
+    ];
+  if (system === 'placa-motora')
+    return [
+      ['Potencial de placa · mV', (t) => 38 * endplate(t) * sim.gain, 0, 40],
+      ['Fibra distal · mV', (t) => -90 + (sim.id === 'endplate' ? 120 * muscleSpike(t) : 0), -100, 40],
+    ];
+  if (system === 'sarcomero')
+    return [
+      ['Tensión relativa', tension, 0, 1],
+      ['Longitud Z–Z · %', (t) => 100 * (1 - (sim.id === 'sliding' ? slide(t) / 2.2 : 0)), 80, 101],
+    ];
   if (system === 'corazon')
     return [
       ['ECG · mV', ecg, -0.35, 1.1],

@@ -36,6 +36,10 @@ export type SystemId =
   | 'piel'
   | 'utero'
   | 'prostata'
+  | 'axon'
+  | 'sinapsis'
+  | 'placa-motora'
+  | 'sarcomero'
   | 'celula'
   | 'lobulillo'
   | 'medula-osea'
@@ -158,6 +162,7 @@ export type AnimRole =
   | 'placental-vessel';
 
 export type SystemAnimationId =
+  | 'neuromuscular'
   | 'breathing'
   | 'muscle-contraction'
   | 'heartbeat'

@@ -1,3 +1,4 @@
+import { NEUROMUSCULAR } from './histology/neuromuscular';
 import { SKELETAL_SYSTEM } from './skeletal/system';
 import { MUSCULAR_SYSTEM } from './muscular/system';
 import { JOINTS_SYSTEM } from './locomotor/jointsSystem';
@@ -161,11 +162,11 @@ export const MACRO_SYSTEM_LIST: MacroSystemDefinition[] = [
     id: 'histologia',
     name: 'Histología y Célula',
     shortName: 'Histología',
-    tagline: 'Célula eucariota, lobulillo hepático y médula ósea',
-    description: 'Microanatomía tridimensional esencial de 1.º y 2.º año: organelos celulares, unidad sinusoidal hepática y hematopoyesis.',
+    tagline: 'Célula, tejidos y transmisión neuromuscular',
+    description: 'Microanatomía tridimensional esencial de 1.º y 2.º año: organelos celulares, unidad sinusoidal hepática, hematopoyesis y recorrido del axón al sarcómero.',
     accentHex: '#6e5f9e',
     iconKey: 'histologia',
-    systemIds: ['celula', 'lobulillo', 'medula-osea'],
+    systemIds: ['celula', 'lobulillo', 'medula-osea', ...NEUROMUSCULAR.map(s => s.id)],
   },
   {
     id: 'materno-fetal',
@@ -226,6 +227,7 @@ export const SYSTEM_LIST: SystemDefinition[] = [
   CELL_SYSTEM,
   LIVER_LOBULE_SYSTEM,
   BONE_MARROW_SYSTEM,
+  ...NEUROMUSCULAR,
   PLACENTA_SYSTEM,
   BREAST_SYSTEM,
 ];

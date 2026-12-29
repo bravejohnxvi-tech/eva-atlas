@@ -41,7 +41,7 @@ function Signals({ system, simulation, t }: { system: SystemId; simulation: Simu
       style={{ gridTemplateColumns: `repeat(${curves.length}, minmax(0,1fr))` }}
     >
       {curves.map(({ label, value, points, y }, i) => (
-        <div key={label} className="text-[10px] font-medium tabular-nums">
+        <div key={label} className="flex flex-col justify-between text-[10px] font-medium tabular-nums">
           <div className="flex flex-wrap justify-between gap-x-1">
             <span>{label}</span>
             <strong>{value(t).toFixed(2)}</strong>

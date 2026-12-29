@@ -341,7 +341,7 @@ export const BoneInspector: React.FC<BoneInspectorProps> = ({
               >
                 {item.subgroup}
               </span>
-              <span className="font-mono-code rounded-full bg-[var(--bg-subtle)] px-2 py-0.5 text-[10px] text-[var(--text-muted)]">
+              <span className="font-mono-code rounded-full bg-[var(--bg-subtle)] px-2 py-0.5 text-[10px] text-[var(--text-muted)] empty:hidden">
                 {item.fma}
               </span>
             </div>

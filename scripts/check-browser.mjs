@@ -36,7 +36,7 @@ try {
         );
         return new Set(imgs.map((img) => img.src)).size;
       });
-      assert.equal(count, 42);
+      assert.equal(count, 46);
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     };
     await page.goto(base, { waitUntil: 'domcontentloaded' });
@@ -44,7 +44,9 @@ try {
     assert(
       await page.evaluate(
         () =>
-          !performance.getEntriesByType('resource').some((entry) => /vendor-(three|viewport)-/.test(entry.name))
+          !performance
+            .getEntriesByType('resource')
+            .some((entry) => /vendor-(three|viewport)-/.test(entry.name))
       )
     );
     if (width === 1280) {
@@ -62,13 +64,26 @@ try {
     await page.getByText('Animaciones y Simulaciones', { exact: true }).click();
     await label('Galería de simulaciones').waitFor();
     await thumbnails();
+    const expansion = page.getByRole('button', { name: 'Del nervio al movimiento' });
+    await expansion.click();
+    assert.equal(await label('Galería de simulaciones').locator('article').count(), 4);
+    assert.equal(await label('Galería de simulaciones').locator('button').count(), 8);
+    await expansion.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+    await expansion.evaluate((el) => el.closest('.atelier-stage').scrollBy(0, -84));
+    await page.waitForTimeout(320);
+    if (process.env.CAPTURES && width === 1280)
+      await label('Galería de simulaciones').screenshot({ path: process.env.CAPTURES + '/laminas.png' });
+    await capture('expansion');
+    await page.getByRole('button', { name: 'Todos (12)', exact: true }).click();
     const heart = page.getByText('Ciclo cardíaco · 72 lpm', { exact: true });
     await heart.evaluate((el) => el.scrollIntoView({ block: 'center' }));
     await capture('gallery');
     await heart.click();
     const slider = label('Posición del ciclo');
     await slider.waitFor();
-    await page.waitForFunction(() => +document.querySelector('input[aria-label="Posición del ciclo"]').value > 0);
+    await page.waitForFunction(
+      () => +document.querySelector('input[aria-label="Posición del ciclo"]').value > 0
+    );
     await click('Pausar');
     const value = await slider.inputValue();
     await page.waitForTimeout(350);
@@ -100,7 +115,10 @@ try {
     const withoutParticles = await canvas.screenshot();
     await click('Partículas de flujo');
     await page.waitForTimeout(300);
-    assert(!(await canvas.screenshot()).equals(withoutParticles), 'El flujo debe cambiar el lienzo 3D pausado');
+    assert(
+      !(await canvas.screenshot()).equals(withoutParticles),
+      'El flujo debe cambiar el lienzo 3D pausado'
+    );
     await capture('curves');
     await slider.press('End');
     assert.equal(+(await slider.inputValue()), 100);
@@ -115,7 +133,9 @@ try {
     );
     await label('Reproducir').waitFor();
     await label('Simulación y lámina').selectOption('respiratorio/forced');
-    await page.waitForFunction(() => +document.querySelector('input[aria-label="Posición del ciclo"]').value > 0);
+    await page.waitForFunction(
+      () => +document.querySelector('input[aria-label="Posición del ciclo"]').value > 0
+    );
     await click('Pausar');
     await capture('lungs');
     const regions = await page.evaluate(() =>
@@ -129,6 +149,42 @@ try {
     for (const [i, r] of regions.entries()) {
       assert(r.left >= 0 && r.right <= width && r.bottom <= 800 && r.overflow <= 1, r.sel);
       if (i) assert(r.top >= regions[i - 1].bottom - 1, r.sel);
+    }
+    for (const [id, phase] of [
+      ['axon/saltatory', '0.34'],
+      ['axon/block', '0.67'],
+      ['sinapsis/glutamate', '0.34'],
+      ['sinapsis/low-ca', '0.5'],
+      ['placa-motora/endplate', '0.36'],
+      ['placa-motora/myasthenia', '0.56'],
+      ['sarcomero/sliding', '0.5'],
+      ['sarcomero/isometric', '0.5'],
+    ]) {
+      await label('Simulación y lámina').selectOption(id);
+      await page.waitForFunction(
+        () => +document.querySelector('input[aria-label="Posición del ciclo"]').value > 0
+      );
+      await label('Saltar a fase').selectOption(phase);
+      await label('Reproducir').waitFor();
+      if (!(await label('Telemetría didáctica').isVisible())) await click('Telemetría');
+      assert.equal(+(await slider.inputValue()), Math.round(+phase * 100));
+      const boxes = await page.evaluate(() =>
+        ['header', 'canvas', '.simulation', '[aria-label="Salir de simulaciones"]'].map((selector) => {
+          const el = document.querySelector(selector);
+          const { top, bottom, left, right } = el.getBoundingClientRect();
+          return { top, bottom, left, right, overflow: el.scrollWidth - el.clientWidth };
+        })
+      );
+      for (const [index, box] of boxes.entries()) {
+        assert(box.left >= 0 && box.right <= width && box.bottom <= 800 && box.overflow <= 1, id);
+        if (index) assert(box.top >= boxes[index - 1].bottom - 1, id);
+      }
+      const tops = await label('Telemetría didáctica')
+        .locator('svg')
+        .evaluateAll((nodes) => nodes.map((el) => el.getBoundingClientRect().top));
+      assert(tops.length >= 2 && Math.max(...tops) - Math.min(...tops) < 1, id);
+      await page.waitForTimeout(350);
+      await capture(id.split('/')[1]);
     }
     await click('Cerrar simulación');
     await click('Simulaciones');
